@@ -1,0 +1,126 @@
+name: Build
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: pip install -r requirements.txt pytest
+      - run: python -m pytest -q tests
+      - name: Set up a real OpenSSH server and transfer files through it
+        run: python -m pytest -q -s tests/test_real_ssh.py
+        env: { NETBRIDGE_E2E: "1" }
+      - run: python build.py
+      - name: Install, start and uninstall
+        shell: pwsh
+        run: |
+          $setup = (Get-Item dist\NetBridge-Setup-*.exe).FullName
+          $dir = "$env:RUNNER_TEMP\with space\NetBridge"
+          $p = Start-Process $setup -ArgumentList '--silent', "`"--dir=$dir`"" -Wait -PassThru
+          if ($p.ExitCode) { throw "setup exit code $($p.ExitCode)" }
+          Start-Process "$dir\NetBridge.exe"
+          $ok = $false
+          foreach ($i in 1..30) {
+            Start-Sleep 1
+            if (Get-Process NetBridge -ErrorAction SilentlyContinue | Where-Object MainWindowTitle -like 'NetBridge*') { $ok = $true; break }
+          }
+          if (Test-Path "$HOME\.netbridge\window.log") { Get-Content "$HOME\.netbridge\window.log" }
+          if (-not $ok) { throw 'the window did not open' }
+          Start-Process "$dir\uninstall.exe" -ArgumentList '--uninstall', '--silent' -Wait
+          Start-Sleep 8
+          if (Test-Path $dir) { Get-ChildItem $dir; throw 'files were left behind' }
+      - uses: actions/upload-artifact@v4
+        with: { name: windows, path: dist/*, if-no-files-found: error }
+
+  linux:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: pip install -r requirements.txt pytest
+      - run: python -m pytest -q tests
+      - name: Set up a real OpenSSH server and transfer files through it
+        run: python -m pytest -q -s tests/test_real_ssh.py
+        env: { NETBRIDGE_E2E: "1" }
+      - run: python build.py
+      - uses: actions/upload-artifact@v4
+        with: { name: linux, path: dist/*, if-no-files-found: error }
+
+  linux-install:
+    needs: linux
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        image: ["ubuntu:22.04", "ubuntu:24.04", "debian:12", "fedora:latest", "archlinux:latest"]
+    container: ${{ matrix.image }}
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { name: linux, path: dist }
+      - name: Install
+        run: |
+          set -e
+          if command -v apt-get; then
+            apt-get update
+            DEBIAN_FRONTEND=noninteractive apt-get install -y ./dist/netbridge_*_all.deb xvfb xauth imagemagick dbus-x11
+          else
+            if command -v pacman; then pacman -Syu --noconfirm xorg-server-xvfb xorg-xauth imagemagick which; fi
+            if command -v dnf; then dnf install -y xorg-x11-server-Xvfb xorg-x11-xauth ImageMagick which tar gzip; fi
+            tar xzf dist/netbridge-*-linux.tar.gz
+            ./netbridge-*-linux/install.sh
+            ln -s "$HOME/.local/bin/netbridge" /usr/local/bin/netbridge
+          fi
+      - name: The window opens
+        env: { LANG: C.UTF-8, WEBKIT_DISABLE_SANDBOX_THIS_IS_DANGEROUS: "1", WEBKIT_DISABLE_COMPOSITING_MODE: "1" }
+        run: |
+          cat > /tmp/check.sh <<'SH'
+          netbridge > /tmp/out.log 2>&1 &
+          sleep 15
+          import -window root /tmp/screen.png || true
+          kill %1 2>/dev/null && echo "still running: ok" || { cat /tmp/out.log; exit 1; }
+          SH
+          xvfb-run -a -s "-screen 0 1400x900x24" sh /tmp/check.sh
+          cat /tmp/out.log
+          if [ -f "$HOME/.netbridge/window.log" ]; then cat "$HOME/.netbridge/window.log"; exit 1; fi
+      - id: name
+        if: always()
+        run: echo "n=$(echo '${{ matrix.image }}' | tr ':' '-')" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: "screen-${{ steps.name.outputs.n }}", path: /tmp/screen.png, if-no-files-found: ignore }
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [windows, linux, linux-install]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { pattern: "{windows,linux}", path: dist, merge-multiple: true }
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          v="${GITHUB_REF_NAME#v}"
+          test "$v" = "$(python3 -c 'from version import VERSION; print(VERSION)')"
+          mv dist/NetBridge.exe "dist/NetBridge-$v-portable.exe"
+          (cd dist && sha256sum * > SHA256SUMS.txt)
+          awk -v v="## $v" '$0 ~ "^"v {on=1; next} /^## / {on=0} on' CHANGELOG.md > notes.md
+          gh release create "$GITHUB_REF_NAME" dist/* --title "NetBridge $v" --notes-file notes.md

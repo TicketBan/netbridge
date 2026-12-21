@@ -1,0 +1,16 @@
+[Desktop Entry]
+Type=Application
+Name=NetBridge
+Comment=Transfer files between computers on your local network over SSH
+Comment[uk]=Передавання файлів між комп’ютерами локальної мережі через SSH
+Comment[ru]=Передача файлов между компьютерами локальной сети по SSH
+Comment[de]=Dateien zwischen Computern im lokalen Netzwerk über SSH übertragen
+Comment[es]=Transfiere archivos entre equipos de tu red local por SSH
+Comment[fr]=Transférer des fichiers entre ordinateurs du réseau local par SSH
+Comment[pl]=Przesyłanie plików między komputerami w sieci lokalnej przez SSH
+Comment[zh_CN]=通过 SSH 在局域网内的电脑之间传输文件
+Exec=netbridge
+Icon=netbridge
+Terminal=false
+Categories=Network;FileTransfer;
+Keywords=ssh;sftp;lan;files;transfer;

@@ -1,0 +1,14 @@
+Package: netbridge
+Version: @VERSION@
+Section: net
+Priority: optional
+Architecture: all
+Installed-Size: @SIZE@
+Depends: python3 (>= 3.10), python3-paramiko, python3-gi, gir1.2-gtk-3.0, gir1.2-webkit2-4.1 | gir1.2-webkit2-4.0, openssh-client, iproute2
+Recommends: pkexec | policykit-1
+Maintainer: TicketBan <TicketBan@users.noreply.github.com>
+Homepage: https://github.com/TicketBan/netbridge
+Description: Transfer files between computers on a local network over SSH
+ A two-pane file manager that finds computers on the local network, connects to
+ them by confirming a code on both screens, and copies files and folders over
+ SFTP. It can install and configure the OpenSSH server for you.

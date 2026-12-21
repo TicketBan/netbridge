@@ -1,0 +1,255 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>NetBridge Setup</title>
+<style>
+:root{
+  --c-bar:#1b1b1b; --c-bg:#222324; --c-surface:#2b2c2e; --c-panel:#323335; --c-raised:#3b3c3f; --c-hover:#404246;
+  --c-line:#46484c; --c-line-soft:#38393c; --c-input:#1e1f20;
+  --c-text:#eeeeee; --c-text-2:#b5b7ba; --c-muted:#8a8c90;
+  --c-accent:#0696d7; --c-accent-hi:#38abdf; --c-ok:#87b340; --c-err:#ec4a41;
+  --f:"Segoe UI Variable Text","Segoe UI",system-ui,sans-serif;
+  --mono:"Cascadia Mono","Consolas",monospace;
+}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:var(--c-bg);color:var(--c-text);font:13px/1.5 var(--f);overflow:hidden;user-select:none;-webkit-font-smoothing:antialiased}
+button,input{font:inherit;color:inherit}
+svg.i{width:16px;height:16px;stroke:currentColor;fill:none;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round;flex:none}
+#win{display:grid;grid-template-columns:240px 1fr;height:100vh;border:1px solid #0e0e0e}
+
+/* left rail */
+.rail{background:linear-gradient(180deg,#1b1b1b 0%,#161718 100%);display:flex;flex-direction:column;border-right:1px solid #0e0e0e;position:relative;overflow:hidden}
+.rail::after{content:"";position:absolute;right:-90px;bottom:-90px;width:300px;height:300px;border:46px solid rgba(6,150,215,.09);transform:rotate(18deg)}
+.brandrow{display:flex;align-items:center;gap:12px;padding:22px 22px 6px}
+.logo{width:40px;height:40px;background:var(--c-accent);display:grid;place-items:center;border-radius:3px}
+.logo svg{width:24px;height:24px;stroke:#fff;fill:none;stroke-width:2.2;stroke-linejoin:round}
+.brand b{display:block;letter-spacing:.16em;font-size:14px;font-weight:600}
+.brand span{color:var(--c-muted);font-size:11.5px}
+.ver{padding:0 22px 24px 74px;color:var(--c-muted);font-size:11px}
+.steps{list-style:none;margin:0;padding:0 0 0 22px;position:relative;z-index:1}
+.steps li{display:flex;align-items:center;gap:12px;padding:9px 0;color:var(--c-muted);font-size:12.5px}
+.steps li .n{width:22px;height:22px;border-radius:50%;border:1.5px solid var(--c-line);display:grid;place-items:center;font-size:11px}
+.steps li.on{color:#fff}
+.steps li.on .n{border-color:var(--c-accent);background:var(--c-accent);color:#fff}
+.steps li.ok .n{border-color:var(--c-ok);color:var(--c-ok)}
+.railfoot{margin-top:auto;padding:16px 22px;color:#6b6d71;font-size:11px;position:relative;z-index:1}
+
+/* main */
+.main{display:flex;flex-direction:column;min-width:0;background:var(--c-panel)}
+.titlebar{height:36px;display:flex;align-items:center;justify-content:flex-end;flex:none}
+.titlebar .drag{flex:1;height:100%}
+.tb{width:44px;height:36px;display:grid;place-items:center;background:none;border:0;color:var(--c-text-2);cursor:pointer}
+.tb:hover{background:var(--c-hover);color:#fff}
+.tb.x:hover{background:#c42b1c}
+.page{flex:1;padding:4px 36px 0;display:none;flex-direction:column;min-height:0}
+.page.on{display:flex}
+h1{font-size:22px;font-weight:300;margin:0 0 6px;letter-spacing:.01em}
+h1 b{font-weight:600}
+.lead{color:var(--c-text-2);margin:0 0 20px;max-width:440px}
+.feat{display:grid;grid-template-columns:1fr 1fr;gap:10px 18px;margin:0 0 22px}
+.feat div{display:flex;gap:10px;color:var(--c-text-2);font-size:12px;line-height:1.4}
+.feat svg.i{color:var(--c-accent-hi);margin-top:1px}
+label.lbl{font-size:11px;color:var(--c-text-2);text-transform:uppercase;letter-spacing:.08em;display:block;margin-bottom:6px}
+.pathrow{display:flex;gap:8px;margin-bottom:16px}
+.pathrow input{flex:1;height:32px;background:var(--c-input);border:1px solid var(--c-line);border-radius:2px;padding:0 10px;outline:none;font-family:var(--mono);font-size:12px;min-width:0}
+.pathrow input:focus{border-color:var(--c-accent);box-shadow:0 0 0 1px var(--c-accent)}
+.chk{display:flex;align-items:center;gap:10px;padding:5px 0;cursor:pointer;color:var(--c-text)}
+.chk input{display:none}
+.box{width:16px;height:16px;border:1.5px solid var(--c-line);border-radius:2px;display:grid;place-items:center;background:var(--c-input);flex:none}
+.box svg{width:12px;height:12px;stroke:#fff;stroke-width:3;fill:none;opacity:0}
+.chk input:checked + .box{background:var(--c-accent);border-color:var(--c-accent)}
+.chk input:checked + .box svg{opacity:1}
+.note{margin-top:12px;padding:9px 12px;background:var(--c-surface);border-left:3px solid var(--c-accent);color:var(--c-text-2);font-size:12px}
+.note.err{border-left-color:var(--c-err);color:#f3a29d;white-space:pre-wrap;user-select:text}
+
+.plist{list-style:none;padding:0;margin:10px 0 18px}
+.plist li{display:flex;align-items:center;gap:12px;padding:8px 0;color:var(--c-muted);border-bottom:1px solid var(--c-line-soft)}
+.plist li.run{color:#fff}.plist li.ok{color:var(--c-text-2)}.plist li.err{color:var(--c-err)}
+.plist .st{width:18px;height:18px;display:grid;place-items:center}
+.plist li.ok .st{color:var(--c-ok)}
+.dotw{width:6px;height:6px;border-radius:50%;background:var(--c-line)}
+.spin{width:14px;height:14px;border:2px solid var(--c-line);border-top-color:var(--c-accent);border-radius:50%;animation:sp .8s linear infinite}
+@keyframes sp{to{transform:rotate(360deg)}}
+.bar{height:6px;background:var(--c-input);border:1px solid #151515;border-radius:3px;overflow:hidden}
+.bar i{display:block;height:100%;width:0;background:var(--c-accent);transition:width .25s}
+.pct{color:var(--c-muted);font-size:11.5px;margin-top:6px}
+.big-ok{width:56px;height:56px;border-radius:50%;background:rgba(135,179,64,.15);display:grid;place-items:center;color:var(--c-ok);margin:6px 0 16px}
+.big-ok svg.i{width:28px;height:28px;stroke-width:2.4}
+.big-ok.err{background:rgba(236,74,65,.15);color:var(--c-err)}
+.kv{color:var(--c-text-2);font-size:12px;margin:0 0 18px}
+.kv code{font-family:var(--mono);color:var(--c-text);background:var(--c-surface);padding:1px 6px;border-radius:2px;user-select:text;word-break:break-all}
+
+.foot{display:flex;align-items:center;gap:8px;justify-content:flex-end;padding:14px 20px;background:var(--c-surface);border-top:1px solid var(--c-line-soft);flex:none}
+.foot .left{margin-right:auto;color:var(--c-muted);font-size:11.5px}
+.btn{height:32px;padding:0 20px;border-radius:2px;border:1px solid var(--c-line);background:transparent;cursor:pointer;font-weight:600;font-size:12.5px}
+.btn:hover{background:var(--c-hover)}
+.btn.pri{background:var(--c-accent);border-color:var(--c-accent);color:#fff}
+.btn.pri:hover{background:var(--c-accent-hi);border-color:var(--c-accent-hi)}
+.btn.danger{background:var(--c-err);border-color:var(--c-err);color:#fff}
+.btn:disabled{opacity:.45;cursor:default}
+.hide{display:none!important}
+</style>
+</head>
+<body>
+<div id="win">
+  <aside class="rail pywebview-drag-region">
+    <div class="brandrow"><div class="logo"><svg viewBox="0 0 24 24"><path d="M4 18 L12 5 L20 18 Z"/><path d="M8 18h8"/></svg></div>
+      <div class="brand"><b>NETBRIDGE</b><span>SSH Transfer</span></div></div>
+    <div class="ver" id="ver"></div>
+    <ol class="steps" id="steps"></ol>
+    <div class="railfoot"><span>For the current user only. No administrator rights needed.</span></div>
+  </aside>
+
+  <section class="main">
+    <div class="titlebar"><div class="drag pywebview-drag-region"></div>
+      <button class="tb" title="Minimize" onclick="pywebview.api.minimize()"><svg class="i" viewBox="0 0 24 24"><path d="M6 12h12"/></svg></button>
+      <button class="tb x" id="xbtn" title="Close" onclick="closeWin()"><svg class="i" viewBox="0 0 24 24"><path d="M7 7l10 10M17 7L7 17"/></svg></button></div>
+
+    <!-- install: options -->
+    <div class="page" id="p-opts">
+      <h1 id="h-opts" data-t>Install <b>NetBridge</b></h1>
+      <p class="lead">Move files and folders between computers on your local network over a secure SSH connection.</p>
+      <div class="feat">
+        <div><svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><path d="M12 12l6-6"/></svg>Finds computers on the network</div>
+        <div><svg class="i" viewBox="0 0 24 24"><path d="M12 3l8 3v6c0 4.5-3.4 8.3-8 9-4.6-.7-8-4.5-8-9V6z"/></svg>Sets up OpenSSH and the firewall</div>
+        <div><svg class="i" viewBox="0 0 24 24"><circle cx="8" cy="15" r="4"/><path d="M11 12l9-9M17 6l3 3"/></svg>Connects by confirmation, no password</div>
+        <div><svg class="i" viewBox="0 0 24 24"><rect x="3" y="4" width="8" height="16" rx="1"/><rect x="13" y="4" width="8" height="16" rx="1"/><path d="M6 12h11M14 9l3 3-3 3"/></svg>Two panes with drag and drop</div>
+      </div>
+      <label class="lbl">Installation folder</label>
+      <div class="pathrow"><input id="dir" spellcheck="false"><button class="btn" onclick="browse()">Browse…</button></div>
+      <label class="chk"><input type="checkbox" id="o-desk" checked><span class="box"><svg viewBox="0 0 24 24"><path d="M5 12l5 5 9-10"/></svg></span>Desktop shortcut</label>
+      <label class="chk"><input type="checkbox" id="o-start" checked><span class="box"><svg viewBox="0 0 24 24"><path d="M5 12l5 5 9-10"/></svg></span>Start menu shortcut</label>
+      <div class="note hide" id="upd"></div>
+    </div>
+
+    <!-- uninstall: confirm -->
+    <div class="page" id="p-unconf">
+      <h1 data-t>Uninstall <b>NetBridge</b></h1>
+      <p class="lead">The program, its shortcuts and its entry in Installed apps will be removed. NetBridge will be closed if it is running.</p>
+      <label class="chk"><input type="checkbox" id="o-purge"><span class="box"><svg viewBox="0 0 24 24"><path d="M5 12l5 5 9-10"/></svg></span>Also remove settings, the SSH key and the computer list</label>
+      <div class="kv" style="margin:4px 0 0 26px">Data folder: <code id="datadir"></code></div>
+      <div class="note">OpenSSH Server and the firewall rules stay in the system, because other programs may use them.</div>
+    </div>
+
+    <!-- progress -->
+    <div class="page" id="p-prog">
+      <h1 id="h-prog">Installing…</h1>
+      <ul class="plist" id="plist"></ul>
+      <div class="bar"><i id="pbar"></i></div>
+      <div class="pct" id="ppct"></div>
+    </div>
+
+    <!-- done -->
+    <div class="page" id="p-done">
+      <div class="big-ok" id="okicon"><svg class="i" viewBox="0 0 24 24"><path d="M5 12l5 5 9-10"/></svg></div>
+      <h1 id="h-done"></h1>
+      <p class="lead" id="t-done"></p>
+      <div class="kv" id="kv-done"></div>
+      <label class="chk" id="runrow"><input type="checkbox" id="o-run" checked><span class="box"><svg viewBox="0 0 24 24"><path d="M5 12l5 5 9-10"/></svg></span>Start NetBridge</label>
+      <div class="note err hide" id="errbox"></div>
+    </div>
+
+    <div class="foot">
+      <span class="left" id="footnote"></span>
+      <button class="btn" id="b-cancel" onclick="closeWin()">Cancel</button>
+      <button class="btn pri" id="b-main" onclick="mainAction()">Install</button>
+    </div>
+  </section>
+</div>
+
+<svg width="0" height="0" style="position:absolute"><symbol id="ck" viewBox="0 0 24 24"><path d="M5 12l5 5 9-10"/></symbol></svg>
+<script>
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+let STR = {};
+const t = (s, ...a) => (STR[s] || s).replace(/\{(\d)\}/g, (m, i) => a[i] ?? m);
+const norm = s => s.replace(/\s+/g, ' ').trim();
+function translatePage() {
+  document.querySelectorAll('[data-t]').forEach(e => { e.innerHTML = t(norm(e.innerHTML)); });
+  document.querySelectorAll('[title]').forEach(e => { e.title = t(e.title); });
+  const w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT,
+    n => n.parentElement.closest('script,style,[data-t]') ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT);
+  for (let n; (n = w.nextNode());) { const s = norm(n.data); if (STR[s]) n.data = n.data.replace(n.data.trim(), t(s)); }
+}
+let INFO = null, page = 'opts', busy = false;
+
+function show(p) {
+  page = p;
+  document.querySelectorAll('.page').forEach(e => e.classList.toggle('on', e.id === 'p-' + p));
+  const un = INFO.mode === 'uninstall';
+  const steps = un ? [t('Confirm'), t('Removal'), t('Finish')] : [t('Options'), t('Installation'), t('Finish')];
+  const idx = {opts: 0, unconf: 0, prog: 1, done: 2}[p];
+  $('#steps').innerHTML = steps.map((s, i) => `<li class="${i === idx ? 'on' : i < idx ? 'ok' : ''}"><span class="n">${i < idx ? '<svg class="i" style="width:12px;height:12px;stroke-width:3"><use href="#ck"/></svg>' : i + 1}</span>${s}</li>`).join('');
+  const main = $('#b-main'), cancel = $('#b-cancel');
+  cancel.classList.toggle('hide', p === 'prog' || p === 'done');
+  main.classList.toggle('hide', p === 'prog');
+  main.classList.toggle('danger', p === 'unconf');
+  main.textContent = p === 'opts' ? (INFO.installed_dir ? t('Update') : t('Install')) : p === 'unconf' ? t('Uninstall') : t('Done');
+  $('#xbtn').disabled = p === 'prog';
+}
+async function browse() {
+  const p = await pywebview.api.browse($('#dir').value);
+  if (p) $('#dir').value = p;
+}
+async function mainAction() {
+  if (page === 'opts') {
+    show('prog'); $('#h-prog').textContent = INFO.installed_dir ? t('Updating…') : t('Installing…');
+    await pywebview.api.install({dir: $('#dir').value.trim(), desktop: $('#o-desk').checked, startmenu: $('#o-start').checked});
+    poll();
+  } else if (page === 'unconf') {
+    show('prog'); $('#h-prog').textContent = t('Removing…');
+    await pywebview.api.uninstall({purge: $('#o-purge').checked});
+    poll();
+  } else if (page === 'done') {
+    pywebview.api.finish(INFO.mode === 'install' && $('#o-run').checked);
+  }
+}
+async function poll() {
+  const st = await pywebview.api.progress();
+  $('#plist').innerHTML = st.steps.map(s => `<li class="${s.status}"><span class="st">${
+    s.status === 'run' ? '<span class="spin"></span>' : s.status === 'ok' ? '<svg class="i" viewBox="0 0 24 24"><use href="#ck"/></svg>' :
+    s.status === 'err' ? '<svg class="i" viewBox="0 0 24 24"><path d="M7 7l10 10M17 7L7 17"/></svg>' : '<span class="dotw"></span>'}</span>${esc(s.name)}</li>`).join('');
+  $('#pbar').style.width = st.pct + '%'; $('#ppct').textContent = st.pct + '%';
+  if (!st.done) return setTimeout(poll, 150);
+  setTimeout(() => finishPage(st), 350);
+}
+function finishPage(st) {
+  show('done');
+  const un = INFO.mode === 'uninstall', err = !!st.error;
+  $('#okicon').classList.toggle('err', err);
+  $('#okicon').innerHTML = err ? '<svg class="i" viewBox="0 0 24 24"><path d="M7 7l10 10M17 7L7 17"/></svg>' : '<svg class="i" viewBox="0 0 24 24"><use href="#ck"/></svg>';
+  $('#h-done').innerHTML = err ? (un ? t('Removal was not completed') : t('Installation was not completed'))
+    : un ? t('<b>NetBridge</b> has been removed') : INFO.installed_dir ? t('<b>NetBridge</b> is updated to {0}', INFO.version) : t('<b>NetBridge</b> is installed');
+  const oldVer = INFO.installed_version && INFO.installed_version.split('.').map(Number);
+  const fromPre11 = oldVer && (oldVer[0] < 1 || (oldVer[0] === 1 && oldVer[1] < 1));
+  $('#t-done').textContent = err ? t('Something went wrong:') : un ? t('The program has been removed from this computer.')
+    : fromPre11 ? t('Open NetBridge and click “Set up this PC” once more: this version connects by confirmation instead of a password. Do this on every computer.')
+    : t('Start NetBridge and click “Set up this PC”: it installs and configures SSH for you. Do this on every computer.');
+  $('#kv-done').innerHTML = !err && !un ? `${t('Installed in')} <code>${esc(st.dir)}</code>` : '';
+  $('#runrow').classList.toggle('hide', un || err);
+  $('#errbox').classList.toggle('hide', !err); $('#errbox').textContent = st.error || '';
+  $('#b-main').textContent = err ? t('Close') : t('Done');
+}
+function closeWin() { if (page !== 'prog') pywebview.api.finish(false); }
+document.addEventListener('keydown', e => {
+  if (e.key === 'Enter' && page !== 'prog') mainAction();
+  if (e.key === 'Escape' && (page === 'opts' || page === 'unconf')) closeWin();
+});
+window.addEventListener('pywebviewready', async () => {
+  INFO = await pywebview.api.info();
+  STR = INFO.strings; document.documentElement.lang = INFO.lang; translatePage();
+  $('#ver').textContent = t('Version {0}', INFO.version);
+  $('#dir').value = INFO.default_dir;
+  $('#datadir').textContent = INFO.data_dir;
+  if (INFO.installed_dir) {
+    $('#h-opts').innerHTML = t('Update <b>NetBridge</b>');
+    $('#upd').classList.remove('hide');
+    $('#upd').textContent = t('Version {0} is installed and will be replaced with {1}. Settings and connected computers are kept.', INFO.installed_version, INFO.version);
+  }
+  $('#footnote').textContent = INFO.mode === 'install' ? 'NetBridge ' + INFO.version : '';
+  show(INFO.mode === 'uninstall' ? 'unconf' : 'opts');
+});
+</script>
+</body>
+</html>

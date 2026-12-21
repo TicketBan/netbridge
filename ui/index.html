@@ -1,0 +1,1040 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>NetBridge — SSH Transfer</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='4' fill='%230696D7'/%3E%3Cpath d='M7 22 L16 8 L25 22 Z' fill='none' stroke='white' stroke-width='2.5' stroke-linejoin='round'/%3E%3Cpath d='M11 22h10' stroke='white' stroke-width='2.5'/%3E%3C/svg%3E">
+<style>
+:root{
+  --c-bar:#1b1b1b; --c-bg:#222324; --c-surface:#2b2c2e; --c-panel:#323335; --c-raised:#3b3c3f; --c-hover:#404246;
+  --c-line:#46484c; --c-line-soft:#38393c; --c-input:#1e1f20;
+  --c-text:#eeeeee; --c-text-2:#b5b7ba; --c-muted:#8a8c90;
+  --c-accent:#0696d7; --c-accent-hi:#38abdf; --c-accent-bg:rgba(6,150,215,.18); --c-accent-line:rgba(6,150,215,.55);
+  --c-ok:#87b340; --c-warn:#faa21b; --c-err:#ec4a41;
+  --f:"Segoe UI Variable Text","Segoe UI",system-ui,-apple-system,Ubuntu,"Noto Sans",sans-serif;
+  --mono:"Cascadia Mono","Consolas",ui-monospace,monospace;
+  --r:2px;
+}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:var(--c-bg);color:var(--c-text);font:12px/1.4 var(--f);-webkit-font-smoothing:antialiased;overflow:hidden;user-select:none}
+button,input,select{font:inherit;color:inherit}
+svg.i{width:16px;height:16px;flex:none;stroke:currentColor;fill:none;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}
+::-webkit-scrollbar{width:10px;height:10px}
+::-webkit-scrollbar-thumb{background:#4b4d51;border:3px solid transparent;background-clip:content-box;border-radius:6px}
+::-webkit-scrollbar-thumb:hover{background-color:#5c5f64}
+::-webkit-scrollbar-track,::-webkit-scrollbar-corner{background:transparent}
+
+#app{display:grid;grid-template-rows:40px auto 1fr auto 24px;height:100vh}
+
+/* ── Application bar ── */
+.appbar{display:flex;align-items:center;background:var(--c-bar);border-bottom:1px solid #000;padding:0 8px 0 0;gap:0}
+.logo{width:40px;height:40px;display:grid;place-items:center;background:var(--c-accent)}
+.logo svg{width:22px;height:22px;stroke:#fff;fill:none;stroke-width:2.2;stroke-linejoin:round}
+.brand{display:flex;align-items:baseline;gap:10px;padding:0 16px;height:100%;align-items:center;border-right:1px solid #333}
+.brand b{font-weight:600;letter-spacing:.14em;font-size:13px}
+.brand span{color:var(--c-muted);font-size:12px;letter-spacing:.02em}
+.qa{display:flex;gap:2px;padding:0 10px;border-right:1px solid #333;height:100%;align-items:center}
+.spacer{flex:1}
+.chip{display:flex;align-items:center;gap:8px;padding:4px 10px;border-radius:var(--r);color:var(--c-text-2)}
+.chip .dot{width:8px;height:8px;border-radius:50%;background:var(--c-muted)}
+.dot.ok{background:var(--c-ok)!important}.dot.warn{background:var(--c-warn)!important}.dot.err{background:var(--c-err)!important}
+.ibtn{width:30px;height:30px;display:grid;place-items:center;background:none;border:0;border-radius:var(--r);color:var(--c-text-2);cursor:pointer}
+.ibtn:hover{background:var(--c-hover);color:#fff}
+.ibtn:disabled{opacity:.35;cursor:default;background:none}
+
+/* ── Ribbon ── */
+.ribbon{background:var(--c-surface);border-bottom:1px solid #111}
+.tabs{display:flex;gap:2px;padding:0 8px;background:var(--c-bar);height:30px;align-items:flex-end}
+.tab{padding:0 16px;height:28px;display:flex;align-items:center;font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:var(--c-text-2);cursor:pointer;border-bottom:2px solid transparent}
+.tab:hover{color:#fff}
+.tab.on{color:#fff;background:var(--c-surface);border-bottom-color:var(--c-accent)}
+.rpanel{display:flex;height:104px;padding:4px 0 0}
+.rgroup{display:flex;flex-direction:column;border-right:1px solid var(--c-line-soft);padding:0 6px}
+.rgroup .tools{flex:1;display:flex;gap:2px;align-items:flex-start}
+.rgroup .lbl{text-align:center;font-size:11px;color:var(--c-muted);padding:2px 0 5px;white-space:nowrap}
+.rbig{display:flex;flex-direction:column;align-items:center;gap:4px;min-width:62px;max-width:84px;padding:6px 6px 4px;background:none;border:1px solid transparent;border-radius:var(--r);cursor:pointer;color:var(--c-text);font-size:11.5px;line-height:1.15;text-align:center}
+.rbig svg.i{width:26px;height:26px;stroke-width:1.3}
+.rbig .acc{stroke:var(--c-accent-hi)}
+.rbig:hover{background:var(--c-hover);border-color:var(--c-line)}
+.rbig:active{background:var(--c-accent-bg)}
+.rbig:disabled{opacity:.35;cursor:default;background:none;border-color:transparent}
+.rsmall{display:flex;flex-direction:column;gap:2px;padding-top:2px}
+.rs{display:flex;align-items:center;gap:6px;padding:3px 8px 3px 4px;background:none;border:1px solid transparent;border-radius:var(--r);cursor:pointer;font-size:11.5px;white-space:nowrap}
+.rs:hover{background:var(--c-hover);border-color:var(--c-line)}
+.rs:disabled{opacity:.35;cursor:default;background:none;border-color:transparent}
+.rbadge{position:relative}
+.rbadge::after{content:"";position:absolute;top:5px;right:12px;width:8px;height:8px;border-radius:50%;background:var(--sb,var(--c-muted));box-shadow:0 0 0 2px var(--c-surface)}
+
+/* ── Workspace ── */
+.work{display:grid;grid-template-columns:280px 1fr;min-height:0;background:var(--c-bg)}
+.side{display:flex;flex-direction:column;background:var(--c-panel);border-right:1px solid #111;min-height:0}
+.phead{display:flex;align-items:center;gap:6px;height:32px;padding:0 6px 0 12px;background:var(--c-surface);border-bottom:1px solid #1a1a1a;font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:var(--c-text-2);flex:none}
+.phead .t{flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.phead .count{letter-spacing:0;color:var(--c-muted)}
+.tree{flex:1;overflow:auto;padding:4px 0}
+.sect{display:flex;align-items:center;gap:6px;padding:8px 12px 4px;font-size:11px;color:var(--c-muted);text-transform:uppercase;letter-spacing:.08em;cursor:pointer}
+.sect svg.i{width:12px;height:12px;transition:transform .12s}
+.sect.closed svg.i{transform:rotate(-90deg)}
+.node{display:flex;align-items:center;gap:10px;padding:6px 8px 6px 14px;cursor:pointer;border-left:2px solid transparent;position:relative}
+.node:hover{background:var(--c-hover)}
+.node.on{background:var(--c-accent-bg);border-left-color:var(--c-accent)}
+.node .os{width:28px;height:28px;display:grid;place-items:center;border-radius:var(--r);background:var(--c-raised);color:var(--c-text-2);flex:none}
+.node.on .os{background:var(--c-accent);color:#fff}
+.node .meta{flex:1;min-width:0}
+.node .nm{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:12.5px}
+.node .sub{color:var(--c-muted);font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tag{font-size:10px;padding:1px 5px;border-radius:var(--r);border:1px solid var(--c-line);color:var(--c-text-2);white-space:nowrap}
+.tag.blue{border-color:var(--c-accent-line);color:var(--c-accent-hi)}
+.tag.green{border-color:rgba(135,179,64,.6);color:#a5cc63}
+.node .x{opacity:0}
+.node:hover .x{opacity:1}
+.empty{padding:16px 14px;color:var(--c-muted);line-height:1.6}
+.sidefoot{border-top:1px solid #1a1a1a;padding:8px 12px;color:var(--c-muted);font-size:11px;display:flex;align-items:center;gap:8px;flex:none;min-height:34px}
+.spin{width:12px;height:12px;border:2px solid var(--c-line);border-top-color:var(--c-accent);border-radius:50%;animation:sp .8s linear infinite;flex:none}
+@keyframes sp{to{transform:rotate(360deg)}}
+
+.panes{display:grid;grid-template-columns:1fr 44px 1fr;min-width:0;min-height:0;padding:8px;gap:0}
+.pane{display:flex;flex-direction:column;background:var(--c-panel);border:1px solid #151515;min-width:0;min-height:0}
+.pane.drop{outline:2px dashed var(--c-accent);outline-offset:-3px}
+.pane .phead .os{display:grid;place-items:center;color:var(--c-accent-hi)}
+.ptool{display:flex;align-items:center;gap:2px;padding:4px;border-bottom:1px solid var(--c-line-soft);background:var(--c-panel);flex:none}
+.path{flex:1;min-width:0;height:26px;background:var(--c-input);border:1px solid var(--c-line);border-radius:var(--r);padding:0 8px;outline:none;font-family:var(--mono);font-size:11.5px;color:var(--c-text)}
+.path:focus{border-color:var(--c-accent)}
+select.places{height:26px;background:var(--c-input);border:1px solid var(--c-line);border-radius:var(--r);padding:0 4px;width:96px;outline:none}
+.list{flex:1;overflow:auto;position:relative;outline:none}
+table{width:100%;border-collapse:collapse;table-layout:fixed}
+thead th{position:sticky;top:0;background:var(--c-surface);color:var(--c-muted);font-weight:400;text-align:left;padding:5px 8px;font-size:11px;border-bottom:1px solid var(--c-line-soft);z-index:1}
+th.sz,td.sz{width:88px;text-align:right}
+th.dt,td.dt{width:136px}
+tbody tr{cursor:default}
+tbody td{padding:4px 8px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;border-bottom:1px solid transparent}
+tbody tr:hover td{background:rgba(255,255,255,.04)}
+tbody tr.sel td{background:var(--c-accent-bg)}
+tbody tr.sel td:first-child{box-shadow:inset 2px 0 0 var(--c-accent)}
+tbody tr.hid td{opacity:.55}
+td.nm{display:flex;align-items:center;gap:8px}
+td.nm svg.i{color:var(--c-text-2)}
+tr.d td.nm svg.i{color:#e8b84a}
+td.sz,td.dt{color:var(--c-text-2)}
+.pfoot{display:flex;justify-content:space-between;padding:4px 10px;color:var(--c-muted);font-size:11px;border-top:1px solid var(--c-line-soft);flex:none}
+.overlay{position:absolute;inset:0;display:grid;place-items:center;text-align:center;color:var(--c-muted);padding:24px;line-height:1.7}
+.overlay .big{width:56px;height:56px;margin:0 auto 10px;stroke:var(--c-line);stroke-width:1}
+.gutter{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px}
+.gbtn{width:32px;height:44px;display:grid;place-items:center;border:1px solid var(--c-line);background:var(--c-raised);border-radius:var(--r);cursor:pointer;color:var(--c-text)}
+.gbtn:hover:not(:disabled){background:var(--c-accent);border-color:var(--c-accent);color:#fff}
+.gbtn:disabled{opacity:.3;cursor:default}
+
+/* ── Transfers palette ── */
+.palette{background:var(--c-panel);border-top:1px solid #111;display:flex;flex-direction:column;height:180px;transition:height .15s}
+.palette.min{height:32px}
+.palette .phead{cursor:pointer}
+.jobs{flex:1;overflow:auto}
+.job{display:grid;grid-template-columns:20px minmax(140px,1fr) minmax(220px,1.6fr) 140px auto;gap:14px;align-items:center;padding:8px 8px 8px 12px;border-bottom:1px solid var(--c-line-soft)}
+.job .dir{color:var(--c-accent-hi)}
+.job .dir svg.i{width:20px;height:20px}
+.job>div{min-width:0}
+.job .ln{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.job .s{color:var(--c-muted);font-size:11px}
+.job .cols{display:flex;gap:12px;justify-content:space-between}
+.job .cols .n{flex:none;color:var(--c-text-2);font-variant-numeric:tabular-nums}
+.bar{height:6px;margin:4px 0;background:var(--c-input);border-radius:3px;overflow:hidden;border:1px solid #1a1a1a;display:flex}
+.bar i{display:block;height:100%;width:0;background:var(--c-accent);transition:width .4s linear}
+.bar i.bad{background:var(--c-err)}
+.job.preparing .bar i:first-child{width:30%;animation:prep 1.2s ease-in-out infinite alternate}
+@keyframes prep{to{margin-left:70%}}
+.job.done .bar i,.job.partial .bar i{background:var(--c-ok)}
+.job.partial .bar i.bad,.job.error .bar i{background:var(--c-err)}
+.job.cancelled .bar i{background:var(--c-muted)}
+.job .cur.retry{color:var(--c-warn)}
+.job .st{text-align:right;font-variant-numeric:tabular-nums}
+.job.error .st .a{color:#f3847d}
+.job.partial .st .a{color:var(--c-warn)}
+.job.done .st .a{color:#a5cc63}
+.job .act{display:flex;align-items:center;gap:4px;justify-content:flex-end;min-width:104px}
+.job .act .btn{height:26px;padding:0 10px;font-size:11.5px;white-space:nowrap}
+@media (prefers-reduced-motion:reduce){.job.preparing .bar i:first-child{animation:none}}
+.dlg.wide.rep{width:760px}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);border:1px solid var(--c-line-soft);margin:6px 0 14px}
+.stats div{padding:9px 12px;border-right:1px solid var(--c-line-soft);min-width:0}
+.stats div:last-child{border-right:0}
+.stats small{display:block;color:var(--c-muted);font-size:11px}
+.stats b{font-size:15px;font-weight:600;color:var(--c-text);font-variant-numeric:tabular-nums}
+.stats .bad b{color:#f3847d}
+.rep h4{margin:14px 0 6px;font-size:12px;font-weight:600;color:var(--c-text)}
+.flist{border:1px solid var(--c-line-soft);max-height:240px;overflow:auto;user-select:text}
+.flist>div{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:14px;padding:6px 12px;border-bottom:1px solid var(--c-line-soft);align-items:center}
+.flist>div:last-child{border-bottom:0}
+.flist b{display:block;font-weight:400;color:var(--c-text);overflow-wrap:anywhere}
+.flist small{color:var(--c-muted);font-size:11px;overflow-wrap:anywhere;display:block}
+.flist .why{color:#f3a29d}
+.flist.okl>div{grid-template-columns:minmax(0,1fr) auto}
+select.lang{height:26px;background:transparent;border:1px solid transparent;border-radius:var(--r);color:var(--c-text-2);outline:none;padding:0 4px;max-width:150px;cursor:pointer}
+select.lang:hover,select.lang:focus{border-color:var(--c-line);color:#fff}
+select option{background:var(--c-panel);color:var(--c-text)}
+
+/* ── Status bar ── */
+.status{display:flex;align-items:center;gap:16px;background:var(--c-bar);border-top:1px solid #000;padding:0 10px;color:var(--c-muted);font-size:11px}
+.status .it{display:flex;align-items:center;gap:6px}
+
+/* ── Dialogs ── */
+.modal{position:fixed;inset:0;background:rgba(0,0,0,.55);display:none;place-items:center;z-index:50}
+.modal.on{display:grid}
+.dlg{width:520px;max-width:calc(100vw - 40px);max-height:calc(100vh - 40px);display:flex;flex-direction:column;background:var(--c-panel);border:1px solid #111;box-shadow:0 16px 48px rgba(0,0,0,.55);border-top:3px solid var(--c-accent)}
+.dlg.wide{width:640px}
+.dhead{display:flex;align-items:center;padding:14px 12px 10px 20px;font-size:15px;font-weight:600}
+.dhead .t{flex:1}
+.dbody{padding:4px 20px 16px;overflow:auto;color:var(--c-text-2);line-height:1.55}
+.dfoot{display:flex;justify-content:flex-end;gap:8px;padding:12px 20px;background:var(--c-surface);border-top:1px solid var(--c-line-soft)}
+.btn{height:30px;padding:0 16px;border-radius:var(--r);border:1px solid var(--c-line);background:transparent;cursor:pointer;font-weight:600;font-size:12px}
+.btn:hover{background:var(--c-hover)}
+.btn.pri{background:var(--c-accent);border-color:var(--c-accent);color:#fff}
+.btn.pri:hover{background:var(--c-accent-hi);border-color:var(--c-accent-hi)}
+.btn:disabled{opacity:.45;cursor:default}
+.field{display:flex;flex-direction:column;gap:4px;margin:10px 0}
+.field label{font-size:11px;color:var(--c-text-2)}
+.field input{height:30px;background:var(--c-input);border:1px solid var(--c-line);border-radius:var(--r);padding:0 10px;outline:none;color:var(--c-text)}
+.field input:focus{border-color:var(--c-accent);box-shadow:0 0 0 1px var(--c-accent)}
+.row2{display:grid;grid-template-columns:1fr 90px;gap:12px}
+.note{display:flex;gap:10px;padding:10px 12px;background:var(--c-surface);border-left:3px solid var(--c-accent);margin:12px 0 4px;font-size:11.5px}
+.note.err{border-left-color:var(--c-err);color:#f3a29d}
+.note svg.i{flex:none;margin-top:1px;color:var(--c-accent-hi)}
+.checks{border:1px solid var(--c-line-soft);margin:10px 0}
+.check{display:flex;align-items:center;gap:12px;padding:9px 12px;border-bottom:1px solid var(--c-line-soft)}
+.check:last-child{border-bottom:0}
+.check .ic{width:20px;height:20px;border-radius:50%;display:grid;place-items:center;flex:none;background:var(--c-raised)}
+.check .ic svg.i{width:12px;height:12px;stroke-width:2.4}
+.check.ok .ic{background:var(--c-ok);color:#111}
+.check.no .ic{background:transparent;border:1.5px solid var(--c-warn);color:var(--c-warn)}
+.check .tx{flex:1;color:var(--c-text)}
+.check .tx small{display:block;color:var(--c-muted)}
+.console{background:#151515;border:1px solid #0b0b0b;font:11px/1.6 var(--mono);color:#c9d1d9;padding:8px 10px;height:140px;overflow:auto;white-space:pre-wrap;user-select:text;margin-top:8px}
+.console .e{color:#ff8a80}.console .k{color:#a5cc63}
+.toast{position:fixed;right:16px;bottom:40px;display:flex;flex-direction:column;gap:8px;z-index:80}
+.toast div{background:var(--c-raised);border:1px solid #111;border-left:3px solid var(--c-accent);padding:10px 14px;max-width:420px;box-shadow:0 8px 24px rgba(0,0,0,.5);animation:tin .15s ease-out;line-height:1.45}
+.toast div.err{border-left-color:var(--c-err)}
+.toast div.ok{border-left-color:var(--c-ok)}
+@keyframes tin{from{transform:translateY(8px);opacity:0}}
+.ptabs{display:flex;gap:2px;padding:0 20px;border-bottom:1px solid var(--c-line-soft)}
+.ptab{padding:6px 14px;font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--c-text-2);cursor:pointer;border-bottom:2px solid transparent;margin-bottom:-1px}
+.ptab:hover{color:#fff}.ptab.on{color:#fff;border-bottom-color:var(--c-accent)}
+.steps3{display:flex;flex-direction:column;gap:10px;margin:12px 0 6px}
+.steps3 div{display:flex;gap:12px;align-items:flex-start}
+.steps3 span{width:20px;height:20px;border-radius:50%;background:var(--c-raised);color:var(--c-accent-hi);display:grid;place-items:center;font-size:11px;font-weight:600;flex:none}
+.codebox{margin:14px 0;padding:14px;text-align:center;background:var(--c-input);border:1px solid var(--c-line);border-top:2px solid var(--c-accent)}
+.codebox small{display:block;color:var(--c-muted);font-size:11px;text-transform:uppercase;letter-spacing:.1em;margin-bottom:4px}
+.codebox b{font:600 34px/1.1 var(--mono);letter-spacing:.12em;color:#fff}
+.waitline{display:flex;align-items:center;gap:10px;color:var(--c-text-2)}
+.reqwho{display:flex;align-items:center;gap:12px;margin:6px 0 10px;color:var(--c-text)}
+.reqwho .os{width:36px;height:36px;border-radius:2px;background:var(--c-accent);color:#fff;display:grid;place-items:center}
+.reqwho .os svg.i{width:20px;height:20px}
+.reqwho b{display:block;font-size:14px}.reqwho small{color:var(--c-muted)}
+.dfoot .left{margin-right:auto;color:var(--c-muted);font-size:11.5px;align-self:center}
+kbd{font-family:var(--mono);font-size:10.5px;background:var(--c-raised);border:1px solid var(--c-line);border-radius:2px;padding:0 4px}
+</style>
+</head>
+<body>
+<div id="app">
+  <header class="appbar">
+    <div class="logo"><svg viewBox="0 0 24 24"><path d="M4 18 L12 5 L20 18 Z"/><path d="M8 18h8"/></svg></div>
+    <div class="brand"><b>NETBRIDGE</b><span>SSH Transfer</span></div>
+    <div class="qa">
+      <button class="ibtn" title="Refresh all (F5)" onclick="refreshAll()"><svg class="i"><use href="#i-refresh"/></svg></button>
+      <button class="ibtn" title="Find computers" onclick="scan()"><svg class="i"><use href="#i-radar"/></svg></button>
+    </div>
+    <div class="spacer"></div>
+    <div class="chip" id="meChip"><span class="dot" id="meDot"></span><span id="meText">…</span></div>
+    <select class="lang" id="lang" title="Language"></select>
+    <button class="ibtn" title="Set up this computer" onclick="openSetup()"><svg class="i"><use href="#i-gear"/></svg></button>
+    <button class="ibtn" title="Help" onclick="openHelp()"><svg class="i"><use href="#i-help"/></svg></button>
+  </header>
+
+  <nav class="ribbon">
+    <div class="tabs">
+      <div class="tab on">Home</div>
+    </div>
+    <div class="rpanel">
+      <div class="rgroup">
+        <div class="tools">
+          <button class="rbig" onclick="scan()"><svg class="i"><use href="#i-radar"/></svg><span>Find computers</span></button>
+          <div class="rsmall">
+            <button class="rs" onclick="openPair()"><svg class="i"><use href="#i-plus"/></svg>Add manually</button>
+            <button class="rs" id="btnRemove" onclick="removeHost()" disabled><svg class="i"><use href="#i-unlink"/></svg>Remove</button>
+            <button class="rs" onclick="copyKey()"><svg class="i"><use href="#i-key"/></svg>Copy key</button>
+          </div>
+        </div>
+        <div class="lbl">Network</div>
+      </div>
+      <div class="rgroup">
+        <div class="tools">
+          <button class="rbig" id="btnSend" onclick="transfer('upload')" disabled><svg class="i"><use href="#i-upload"/></svg>Send</button>
+          <button class="rbig" id="btnGet" onclick="transfer('download')" disabled><svg class="i"><use href="#i-download"/></svg>Download</button>
+        </div>
+        <div class="lbl">Transfer</div>
+      </div>
+      <div class="rgroup">
+        <div class="tools">
+          <div class="rsmall">
+            <button class="rs" onclick="mkdir(active)"><svg class="i"><use href="#i-newfolder"/></svg>New folder</button>
+            <button class="rs" onclick="load(active, P[active].path)"><svg class="i"><use href="#i-refresh"/></svg>Refresh</button>
+            <button class="rs" onclick="toggleHidden()"><svg class="i"><use href="#i-eye"/></svg><span id="hidLbl">Show hidden</span></button>
+          </div>
+        </div>
+        <div class="lbl">Folders</div>
+      </div>
+      <div class="rgroup">
+        <div class="tools">
+          <button class="rbig rbadge" id="btnSetup" onclick="openSetup()"><svg class="i"><use href="#i-shield"/></svg><span>Set up this PC</span></button>
+        </div>
+        <div class="lbl">System</div>
+      </div>
+    </div>
+  </nav>
+
+  <main class="work">
+    <aside class="side">
+      <div class="phead"><span class="t">Computers</span><span class="count" id="hostCount"></span>
+        <button class="ibtn" title="Find computers" onclick="scan()"><svg class="i"><use href="#i-refresh"/></svg></button></div>
+      <div class="tree" id="tree"></div>
+      <div class="sidefoot" id="scanInfo">—</div>
+    </aside>
+
+    <section class="panes">
+      <div class="pane" id="pane-L" data-side="L">
+        <div class="phead"><span class="os"><svg class="i"><use href="#i-pc"/></svg></span><span class="t" id="titleL">This computer</span></div>
+        <div class="ptool">
+          <button class="ibtn" title="Up (Backspace)" onclick="up('L')"><svg class="i"><use href="#i-up"/></svg></button>
+          <input class="path" id="pathL" spellcheck="false">
+          <select class="places" id="placesL" title="Quick access"></select>
+          <button class="ibtn" title="New folder" onclick="mkdir('L')"><svg class="i"><use href="#i-newfolder"/></svg></button>
+          <button class="ibtn" title="Refresh" onclick="load('L', P.L.path)"><svg class="i"><use href="#i-refresh"/></svg></button>
+        </div>
+        <div class="list" id="listL" tabindex="0"></div>
+        <div class="pfoot"><span id="infoL"></span><span id="selL"></span></div>
+      </div>
+
+      <div class="gutter">
+        <button class="gbtn" id="gSend" title="Send selected →" onclick="transfer('upload')" disabled><svg class="i"><use href="#i-right"/></svg></button>
+        <button class="gbtn" id="gGet" title="← Download selected" onclick="transfer('download')" disabled><svg class="i"><use href="#i-left"/></svg></button>
+      </div>
+
+      <div class="pane" id="pane-R" data-side="R">
+        <div class="phead"><span class="os" id="osR"><svg class="i"><use href="#i-pc"/></svg></span><span class="t" id="titleR">Remote computer</span>
+          <button class="ibtn" id="discBtn" title="Close connection" onclick="closeRemote()" style="display:none"><svg class="i"><use href="#i-x"/></svg></button></div>
+        <div class="ptool">
+          <button class="ibtn" title="Up (Backspace)" onclick="up('R')" id="upR" disabled><svg class="i"><use href="#i-up"/></svg></button>
+          <input class="path" id="pathR" spellcheck="false" disabled>
+          <button class="ibtn" title="New folder" onclick="mkdir('R')" id="mkR" disabled><svg class="i"><use href="#i-newfolder"/></svg></button>
+          <button class="ibtn" title="Refresh" onclick="load('R', P.R.path)" id="rfR" disabled><svg class="i"><use href="#i-refresh"/></svg></button>
+        </div>
+        <div class="list" id="listR" tabindex="0"></div>
+        <div class="pfoot"><span id="infoR"></span><span id="selR"></span></div>
+      </div>
+    </section>
+  </main>
+
+  <section class="palette" id="palette">
+    <div class="phead" onclick="togglePalette(event)"><svg class="i" style="width:12px;height:12px"><use href="#i-chev"/></svg><span class="t">Transfers</span>
+      <span class="count" id="jobCount"></span>
+      <button class="ibtn" title="Clear finished" onclick="event.stopPropagation();clearJobs()"><svg class="i"><use href="#i-broom"/></svg></button></div>
+    <div class="jobs" id="jobs"></div>
+  </section>
+
+  <footer class="status">
+    <span class="it"><span class="dot" id="sbDot" style="width:7px;height:7px;border-radius:50%;background:var(--c-muted)"></span><span id="sbSsh">SSH server: checking…</span></span>
+    <span class="it" id="sbNet"></span>
+    <span class="spacer"></span>
+    <span class="it" id="sbVer"></span>
+  </footer>
+</div>
+
+<!-- Setup dialog -->
+<div class="modal" id="mSetup"><div class="dlg wide">
+  <div class="dhead"><span class="t">Set up this computer</span><button class="ibtn" onclick="closeM('mSetup')"><svg class="i"><use href="#i-x"/></svg></button></div>
+  <div class="dbody">
+    NetBridge will install and configure SSH so that other computers can send files here and this one can connect to them.
+    <div class="checks" id="checks"></div>
+    <div class="note"><svg class="i"><use href="#i-info"/></svg><div data-t>You will be asked for administrator rights. SSH is opened <b>for the local network only</b>. Computers sign in to each other with keys, not passwords.</div></div>
+    <div id="setupErr"></div>
+    <div class="console" id="setupLog" style="display:none"></div>
+  </div>
+  <div class="dfoot"><button class="btn" onclick="closeM('mSetup')">Close</button><button class="btn pri" id="setupGo" onclick="runSetup()">Set up automatically</button></div>
+</div></div>
+
+<!-- Pair dialog -->
+<div class="modal" id="mPair"><div class="dlg">
+  <div class="dhead"><span class="t" id="pairTitle">Connect a computer</span><button class="ibtn" onclick="closePair()"><svg class="i"><use href="#i-x"/></svg></button></div>
+  <div class="ptabs"><div class="ptab on" data-m="ask" onclick="pairMode('ask')">By confirmation</div><div class="ptab" data-m="pwd" onclick="pairMode('pwd')">With a password</div></div>
+  <form class="dbody" id="pairAsk" onsubmit="event.preventDefault();doAsk()">
+    <div class="field" id="aHostRow"><label>Computer address (IP or name)</label><input id="aHost" autocomplete="off"></div>
+    <div id="askIdle">
+      <div class="steps3">
+        <div><span>1</span>NetBridge must be running on the other computer.</div>
+        <div><span>2</span>A request with a 6-digit code will appear there.</div>
+        <div><span>3</span>If the code matches the one here, click “Allow” there. No password needed.</div>
+      </div>
+    </div>
+    <div id="askWait" style="display:none">
+      <div class="codebox"><small>Confirmation code</small><b id="askCode">— — —</b></div>
+      <div class="waitline"><span class="spin"></span><span id="askMsg">Connecting…</span></div>
+    </div>
+    <div id="askErr"></div>
+    <button type="submit" style="display:none"></button>
+  </form>
+  <form class="dbody" id="pairForm" style="display:none" onsubmit="event.preventDefault();doPair()">
+    <div class="row2">
+      <div class="field"><label>Address (IP or name)</label><input id="pHost" required></div>
+      <div class="field"><label>Port</label><input id="pPort" value="22" inputmode="numeric"></div>
+    </div>
+    <div class="field"><label>User on that computer</label><input id="pUser" required autocomplete="off"></div>
+    <div class="field"><label>Password of that user</label><input id="pPass" type="password" autocomplete="off"></div>
+    <div class="note"><svg class="i"><use href="#i-key"/></svg><div data-t>The password is used <b>once</b> to install this computer's SSH key and is never saved. For a Microsoft account, enter the short Windows user name and the Microsoft account password, not the PIN.</div></div>
+    <div id="pairErr"></div>
+    <button type="submit" style="display:none"></button>
+  </form>
+  <div class="dfoot"><button class="btn" onclick="closePair()">Cancel</button><button class="btn pri" id="pairGo" onclick="pairMain()">Send request</button></div>
+</div></div>
+
+<!-- Incoming request dialog -->
+<div class="modal" id="mIncoming"><div class="dlg">
+  <div class="dhead"><span class="t">Connection request</span></div>
+  <div class="dbody">
+    <div class="reqwho"><span class="os" id="inOs"></span><div><b id="inName"></b><small id="inSub"></small></div></div>
+    <span>wants to connect to this computer and transfer files.</span>
+    <div class="codebox"><small>Confirmation code</small><b id="inCode"></b></div>
+    <div class="note"><svg class="i"><use href="#i-shield"/></svg><div data-t>Allow only if <b>the same code</b> is shown on the computer that sent the request and you know who is connecting.</div></div>
+  </div>
+  <div class="dfoot"><span class="left" id="inLeft"></span><button class="btn" onclick="answerIn(false)">Decline</button><button class="btn pri" onclick="answerIn(true)">Allow</button></div>
+</div></div>
+
+<!-- Prompt dialog -->
+<div class="modal" id="mPrompt"><div class="dlg">
+  <div class="dhead"><span class="t" id="prTitle"></span><button class="ibtn" onclick="closeM('mPrompt')"><svg class="i"><use href="#i-x"/></svg></button></div>
+  <form class="dbody" onsubmit="event.preventDefault();prOk()"><div class="field"><label id="prLabel"></label><input id="prInput" autocomplete="off"></div></form>
+  <div class="dfoot"><button class="btn" onclick="closeM('mPrompt')">Cancel</button><button class="btn pri" onclick="prOk()">OK</button></div>
+</div></div>
+
+<!-- Transfer report -->
+<div class="modal" id="mReport"><div class="dlg wide rep">
+  <div class="dhead"><span class="t" id="repTitle"></span><button class="ibtn" onclick="closeM('mReport')"><svg class="i"><use href="#i-x"/></svg></button></div>
+  <div class="dbody">
+    <div class="stats" id="repStats"></div>
+    <div id="repBody"></div>
+  </div>
+  <div class="dfoot"><button class="btn" id="repCopy" onclick="copyReport()">Copy report</button><span class="left"></span><button class="btn" onclick="closeM('mReport')">Close</button><button class="btn pri" id="repRetry" onclick="retryJob(repId)">Retry failed files</button></div>
+</div></div>
+
+<!-- Help dialog -->
+<div class="modal" id="mHelp"><div class="dlg wide">
+  <div class="dhead"><span class="t">How it works</span><button class="ibtn" onclick="closeM('mHelp')"><svg class="i"><use href="#i-x"/></svg></button></div>
+  <div class="dbody">
+    <p data-t><b>1. Set up both computers.</b> Start NetBridge on each one and click “Set up this PC”. It installs OpenSSH Server, starts the service and opens port 22 for the local network.</p>
+    <p data-t><b>2. Connect.</b> Click a computer in the list, then “Send request”. A window with a code appears on the other computer. If the code matches, click “Allow” there. If NetBridge is not running on it, use the “With a password” tab.</p>
+    <p data-t><b>3. Transfer files.</b> This computer is on the left, the remote one on the right. Select files or folders and click <b>Send</b> or <b>Download</b>, or drag them to the other pane. Files that cannot be copied are retried, then skipped and listed in the report.</p>
+    <p data-t style="color:var(--c-muted)">Keys: <kbd>Enter</kbd> open, <kbd>Backspace</kbd> up, <kbd>Ctrl</kbd>+<kbd>A</kbd> select all, <kbd>F5</kbd> refresh, <kbd>Ctrl</kbd>/<kbd>Shift</kbd>+click select several. Files with the same name are overwritten.</p>
+  </div>
+  <div class="dfoot"><button class="btn pri" onclick="closeM('mHelp')">Got it</button></div>
+</div></div>
+
+<div class="toast" id="toast"></div>
+
+<svg width="0" height="0" style="position:absolute">
+  <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M20 11a8 8 0 0 0-14.6-4.5M4 4v4h4"/><path d="M4 13a8 8 0 0 0 14.6 4.5M20 20v-4h-4"/></symbol>
+  <symbol id="i-radar" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><path d="M12 12l6-6"/><circle cx="12" cy="12" r="1"/></symbol>
+  <symbol id="i-gear" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></symbol>
+  <symbol id="i-help" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.5 9a2.5 2.5 0 1 1 3.5 2.3c-.7.3-1 1-1 1.7v.5M12 17h.01"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+  <symbol id="i-unlink" viewBox="0 0 24 24"><path d="M9 15l-1.5 1.5a3.5 3.5 0 0 1-5-5L4 10M15 9l1.5-1.5a3.5 3.5 0 0 1 5 5L20 14M8 4v3M4 8h3M16 20v-3M20 16h-3"/></symbol>
+  <symbol id="i-key" viewBox="0 0 24 24"><circle cx="8" cy="15" r="4"/><path d="M11 12l9-9M17 6l3 3M15 8l2 2"/></symbol>
+  <symbol id="i-upload" viewBox="0 0 24 24"><rect x="3" y="4" width="8" height="16" rx="1"/><rect x="13" y="4" width="8" height="16" rx="1" class="acc"/><path d="M6 12h11M14 9l3 3-3 3" class="acc"/></symbol>
+  <symbol id="i-download" viewBox="0 0 24 24"><rect x="3" y="4" width="8" height="16" rx="1" class="acc"/><rect x="13" y="4" width="8" height="16" rx="1"/><path d="M18 12H7M10 9l-3 3 3 3" class="acc"/></symbol>
+  <symbol id="i-newfolder" viewBox="0 0 24 24"><path d="M3 7a1 1 0 0 1 1-1h5l2 2h9a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1z"/><path d="M12 11v5M9.5 13.5h5"/></symbol>
+  <symbol id="i-eye" viewBox="0 0 24 24"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></symbol>
+  <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 3l8 3v6c0 4.5-3.4 8.3-8 9-4.6-.7-8-4.5-8-9V6z"/><path d="M8.5 12l2.5 2.5 4.5-5" class="acc"/></symbol>
+  <symbol id="i-pc" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="12" rx="1"/><path d="M8 20h8M12 16v4"/></symbol>
+  <symbol id="i-win" viewBox="0 0 24 24"><path d="M3 5.5l7.5-1V11H3zM12.5 4.2L21 3v8h-8.5zM3 13h7.5v6.5L3 18.5zM12.5 13H21v8l-8.5-1.2z"/></symbol>
+  <symbol id="i-linux" viewBox="0 0 24 24"><path d="M12 3c-2.2 0-3.5 1.8-3.5 4.5 0 1.5-.3 2.6-1.3 4C5.6 13.6 5 15.5 5 17c0 1.2.8 2 2 2.3 1.2.3 2.5 1.7 5 1.7s3.8-1.4 5-1.7c1.2-.3 2-1.1 2-2.3 0-1.5-.6-3.4-2.2-5.5-1-1.4-1.3-2.5-1.3-4C15.5 4.8 14.2 3 12 3z"/><circle cx="10.5" cy="7.5" r=".6"/><circle cx="13.5" cy="7.5" r=".6"/><path d="M10.5 10l1.5 1 1.5-1"/></symbol>
+  <symbol id="i-mac" viewBox="0 0 24 24"><path d="M16 3c-1.5.1-3 1.2-3.3 2.7M12 7.5c-1-.5-2-.8-3-.8C6.300 6.700 4.500 9 4.500 12c0 4 2.700 9 5 9 1 0 1.500-.600 2.500-.600s1.500.600 2.500.600c2 0 3.600-3.300 4.200-5.200-1.700-.700-2.700-2.200-2.700-4 0-1.600.8-3 2.100-3.800C17.300 7 16 6.700 15 6.700c-1 0-2 .3-3 .8z"/></symbol>
+  <symbol id="i-up" viewBox="0 0 24 24"><path d="M12 19V5M6 11l6-6 6 6"/></symbol>
+  <symbol id="i-right" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></symbol>
+  <symbol id="i-left" viewBox="0 0 24 24"><path d="M19 12H5M11 6l-6 6 6 6"/></symbol>
+  <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
+  <symbol id="i-chev" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></symbol>
+  <symbol id="i-folder" viewBox="0 0 24 24"><path d="M3 7a1 1 0 0 1 1-1h5l2 2h9a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1z"/></symbol>
+  <symbol id="i-file" viewBox="0 0 24 24"><path d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4"/></symbol>
+  <symbol id="i-drive" viewBox="0 0 24 24"><rect x="3" y="7" width="18" height="10" rx="1"/><path d="M7 13h.01M11 13h6"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12l5 5 9-10"/></symbol>
+  <symbol id="i-warn" viewBox="0 0 24 24"><path d="M12 8v5M12 16.5h.01"/></symbol>
+  <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5h.01"/></symbol>
+  <symbol id="i-broom" viewBox="0 0 24 24"><path d="M4 20h16M7 20l2-7h6l2 7M12 13V3"/></symbol>
+  <symbol id="i-link" viewBox="0 0 24 24"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/></symbol>
+</svg>
+
+<script>
+const I18N = /*I18N*/null || {lang: 'en', pref: 'auto', langs: {en: 'English'}, strings: {}};
+/* English text is the key; {0}, {1}… are filled with the arguments */
+const t = (s, ...a) => (I18N.strings[s] || s).replace(/\{(\d)\}/g, (m, i) => a[i] ?? m);
+const norm = s => s.replace(/\s+/g, ' ').trim();
+function translatePage() {
+  document.documentElement.lang = I18N.lang;
+  if (!Object.keys(I18N.strings).length) return;
+  document.querySelectorAll('[data-t]').forEach(e => { e.innerHTML = t(norm(e.innerHTML)); });
+  document.querySelectorAll('[title]').forEach(e => { e.title = t(e.title); });
+  const w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT,
+    n => n.parentElement.closest('script,style,[data-t]') ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT);
+  for (let n; (n = w.nextNode());) { const s = norm(n.data); if (I18N.strings[s]) n.data = n.data.replace(n.data.trim(), t(s)); }
+}
+translatePage();
+const TOKEN = new URLSearchParams(location.search).get('t') || '';
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const ico = (id, extra='') => `<svg class="i" ${extra}><use href="#i-${id}"/></svg>`;
+const osIco = os => ({windows:'win', linux:'linux', mac:'mac'}[os] || 'pc');
+
+async function api(path, body) {
+  const r = await fetch(path, {method: body ? 'POST' : 'GET', headers: {'X-Token': TOKEN, 'Content-Type': 'application/json'},
+    body: body ? JSON.stringify(body) : undefined});
+  let j = {};
+  try { j = await r.json(); } catch {}
+  if (!r.ok || j.error) throw new Error(j.error || r.statusText);
+  return j;
+}
+function toast(msg, kind='') {
+  const d = document.createElement('div'); d.className = kind; d.textContent = msg;
+  $('#toast').appendChild(d); setTimeout(() => d.remove(), kind === 'err' ? 7000 : 3500);
+}
+const nf = d => new Intl.NumberFormat(I18N.lang, {maximumFractionDigits: d, minimumFractionDigits: d});
+function fmtSize(b) {
+  if (b == null) return '';
+  const u = t('B,KB,MB,GB,TB').split(','); let i = 0;
+  while (b >= 1024 && i < u.length - 1) { b /= 1024; i++; }
+  return nf(i && b < 10 ? 1 : 0).format(b) + ' ' + u[i];
+}
+const dtf = new Intl.DateTimeFormat(I18N.lang, {year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit'});
+function fmtDate(s) { return s ? dtf.format(new Date(s * 1000)) : ''; }
+function fmtDur(s) {
+  s = Math.max(1, Math.round(s));
+  if (s < 60) return t('{0} s', s);
+  if (s < 3600) return t('{0} min {1} s', Math.floor(s / 60), s % 60);
+  return t('{0} h {1} min', Math.floor(s / 3600), Math.floor(s % 3600 / 60));
+}
+
+/* ───────── state ───────── */
+let S = null;                    // status
+let HOSTS = [], FOUND = [], scanning = false, lastScan = null;
+let remote = null;               // active host object
+let showHidden = false, active = 'L';
+const P = {
+  L: {path: '', parent: null, entries: [], sel: new Set(), anchor: null, loading: false},
+  R: {path: '', parent: null, entries: [], sel: new Set(), anchor: null, loading: false},
+};
+
+/* ───────── status / setup ───────── */
+async function loadStatus(fresh) {
+  S = await api('/api/status' + (fresh ? '?fresh=1' : ''));
+  const ssh = S.ssh, net = S.networks.find(n => !n.virtual) || S.networks[0];
+  $('#meText').textContent = `${S.me.name} · ${S.me.user}` + (net ? ` · ${net.ip}` : '');
+  const cls = ssh.ready ? 'ok' : (ssh.server_running ? 'warn' : 'err');
+  $('#meDot').className = 'dot ' + cls; $('#sbDot').className = 'dot ' + cls;
+  $('#sbSsh').textContent = ssh.ready ? t('SSH server is running: this PC is ready to receive files')
+    : ssh.server_running ? t('SSH server is running, setup is not finished') : t('SSH server is not set up');
+  $('#sbNet').innerHTML = net ? `${ico('link','style="width:12px;height:12px"')} ${esc(net.iface)} · ${esc(net.ip)}/${net.prefix}` : '';
+  $('#sbVer').textContent = 'NetBridge ' + S.version;
+  $('#btnSetup').style.setProperty('--sb', `var(--c-${ssh.ready ? 'ok' : 'warn'})`);
+  $('#placesL').innerHTML = `<option value="">${t('Go to…')}</option>` + S.places.map(p => `<option value="${esc(p.path)}">${esc(p.name)}</option>`).join('');
+  renderChecks();
+  return S;
+}
+function renderChecks() {
+  if (!S) return;
+  const s = S.ssh, win = S.is_win;
+  const rows = [
+    [s.server_installed, t('OpenSSH Server is installed'), win ? t('Windows feature “OpenSSH Server”') : t('The openssh-server package')],
+    [s.server_running && s.autostart, t('The sshd service is running and starts automatically'), t('The computer stays reachable after a restart')],
+    [s.firewall, t('Port 22 is open to the local network'), t('Firewall rule for the local subnet only')],
+    [s.key, t('This computer\'s SSH key exists'), t('Used to sign in to other computers without a password')],
+    [s.approval, t('Connections by confirmation'), t('No password: a request, a code to compare and the “Allow” button (port 47821)')],
+  ];
+  $('#checks').innerHTML = rows.map(([ok, t, sub]) => `<div class="check ${ok ? 'ok' : 'no'}"><span class="ic">${ico(ok ? 'check' : 'warn')}</span><span class="tx">${t}<small>${sub}</small></span></div>`).join('');
+  const go = $('#setupGo');
+  if (!S.setup.running) { go.disabled = false; go.textContent = s.ready ? t('Check and repair again') : t('Set up automatically'); }
+}
+function openSetup() { $('#mSetup').classList.add('on'); renderChecks(); loadStatus(true).catch(()=>{}); }
+let setupTimer = null;
+async function runSetup() {
+  $('#setupErr').innerHTML = '';
+  try { await api('/api/setup', {}); } catch (e) { return toast(e.message, 'err'); }
+  $('#setupGo').disabled = true; $('#setupGo').textContent = t('Working…');
+  $('#setupLog').style.display = 'block';
+  clearInterval(setupTimer);
+  setupTimer = setInterval(pollSetup, 700); pollSetup();
+}
+async function pollSetup() {
+  const st = await api('/api/setup').catch(() => null); if (!st) return;
+  const log = $('#setupLog');
+  log.innerHTML = st.log.map(l => `<div class="${/ERROR/.test(l) ? 'e' : /DONE/.test(l) ? 'k' : ''}">${esc(l.replace('DONE', t('Done') + ' ✓').replace('ERROR', t('Error')))}</div>`).join('');
+  log.scrollTop = log.scrollHeight;
+  if (!st.running) {
+    clearInterval(setupTimer);
+    await loadStatus(true);
+    if (st.ok) { toast(t('This computer is set up and reachable over SSH on the local network.'), 'ok'); }
+    else { $('#setupErr').innerHTML = `<div class="note err">${ico('info')}<div>${esc(st.error || t('Setup failed'))}</div></div>`; }
+  }
+}
+
+/* ───────── hosts / scan ───────── */
+async function loadHosts() { HOSTS = (await api('/api/hosts')).hosts; renderTree(); }
+async function scan() {
+  if (scanning) return;
+  scanning = true; renderTree();
+  try {
+    const r = await api('/api/scan'); FOUND = r.hosts; lastScan = r;
+  } catch (e) { toast(t('Search failed: {0}', e.message), 'err'); }
+  scanning = false; renderTree();
+}
+const closedSect = {};
+function renderTree() {
+  const pairedIps = new Set(HOSTS.map(h => h.host));
+  const found = FOUND.filter(f => !pairedIps.has(f.ip));
+  let h = '';
+  const sect = (key, title, n) => `<div class="sect ${closedSect[key] ? 'closed' : ''}" onclick="closedSect['${key}']=!closedSect['${key}'];renderTree()">${ico('chev')}${title} <span style="margin-left:auto">${n}</span></div>`;
+  h += sect('p', t('Connected'), HOSTS.length);
+  if (!closedSect.p) {
+    if (!HOSTS.length) h += `<div class="empty">${t('No connected computers yet. Choose one from the list below.')}</div>`;
+    for (const x of HOSTS) {
+      const online = FOUND.find(f => f.ip === x.host);
+      h += `<div class="node ${remote && remote.id === x.id ? 'on' : ''}" onclick="openHost('${x.id}')" title="${esc(x.user)}@${esc(x.host)}">
+        <span class="os">${ico(osIco(x.os))}</span>
+        <span class="meta"><div class="nm">${esc(x.name)}</div><div class="sub">${esc(x.user)}@${esc(x.host)}</div></span>
+        ${online ? `<span class="tag green">${t('online')}</span>` : ''}
+        <button class="ibtn x" title="${t('Remove')}" onclick="event.stopPropagation();removeHost('${x.id}')">${ico('x')}</button></div>`;
+    }
+  }
+  h += sect('f', t('Found on the network'), found.length);
+  if (!closedSect.f) {
+    if (!found.length && !scanning) h += `<div class="empty">${lastScan ? t('No other computers found. Make sure NetBridge is running and set up on them.') : t('Click “Find computers”.')}</div>`;
+    for (const f of found) {
+      h += `<div class="node" onclick='openPair(${JSON.stringify({host: f.ip, user: f.user, name: f.name, app: f.app}).replace(/'/g,"&#39;")})' title="${esc(f.banner || '')}">
+        <span class="os">${ico(osIco(f.os))}</span>
+        <span class="meta"><div class="nm">${esc(f.name)}</div><div class="sub">${esc(f.ip)}${f.user ? ' · ' + esc(f.user) : ''}</div></span>
+        ${f.app ? '<span class="tag blue">NetBridge</span>' : ''}${f.ssh ? '<span class="tag">SSH</span>' : `<span class="tag" title="${t('SSH is not set up')}">${t('no SSH')}</span>`}</div>`;
+    }
+  }
+  $('#tree').innerHTML = h;
+  $('#hostCount').textContent = HOSTS.length + found.length || '';
+  $('#scanInfo').innerHTML = scanning ? '<span class="spin"></span>' + t('Searching the local network…')
+    : lastScan ? `${t('Addresses checked: {0}', lastScan.scanned)} · ${lastScan.networks.map(n => esc(n.ip) + '/' + n.prefix).join(', ')}` : '—';
+  $('#btnRemove').disabled = !remote;
+}
+let pairPref = {}, pairM = 'ask', askId = null, askTimer = null;
+function openPair(pref) {
+  pairPref = pref = pref || {};
+  $('#pHost').value = pref.host || ''; $('#pPort').value = '22'; $('#pUser').value = pref.user || ''; $('#pPass').value = '';
+  $('#aHost').value = pref.host || ''; $('#aHostRow').style.display = pref.host ? 'none' : '';
+  $('#pairErr').innerHTML = ''; $('#askErr').innerHTML = '';
+  $('#pairTitle').textContent = pref.name && pref.name !== pref.host ? t('Connect {0}', pref.name) : t('Connect a computer');
+  $('#mPair').dataset.name = pref.name && pref.name !== pref.host ? pref.name : '';
+  askReset();
+  // nobody can confirm there without NetBridge: go straight to the password
+  pairMode(pref.host && pref.app === false ? 'pwd' : 'ask');
+  $('#mPair').classList.add('on');
+}
+function pairMode(m) {
+  if (askId) return;
+  pairM = m;
+  document.querySelectorAll('.ptab').forEach(t => t.classList.toggle('on', t.dataset.m === m));
+  $('#pairAsk').style.display = m === 'ask' ? '' : 'none';
+  $('#pairForm').style.display = m === 'pwd' ? '' : 'none';
+  $('#pairGo').textContent = m === 'ask' ? t('Send request') : t('Connect');
+  $('#pairGo').disabled = false;
+  setTimeout(() => {
+    if (m === 'ask') { if (!pairPref.host) $('#aHost').focus(); }
+    else (pairPref.host ? (pairPref.user ? $('#pPass') : $('#pUser')) : $('#pHost')).focus();
+  }, 30);
+}
+function pairMain() { pairM === 'ask' ? doAsk() : doPair(); }
+function askReset() {
+  clearTimeout(askTimer); askId = null;
+  $('#askIdle').style.display = ''; $('#askWait').style.display = 'none';
+  $('#askCode').textContent = '— — —'; $('#pairGo').disabled = false; $('#pairGo').textContent = t('Send request');
+}
+async function doAsk() {
+  if (askId) return;
+  const host = (pairPref.host || $('#aHost').value).trim();
+  if (!host) return $('#aHost').focus();
+  $('#askErr').innerHTML = '';
+  $('#askIdle').style.display = 'none'; $('#askWait').style.display = '';
+  $('#askMsg').textContent = t('Connecting to {0}…', host);
+  $('#pairGo').disabled = true; $('#pairGo').textContent = t('Waiting…');
+  try { askId = (await api('/api/pairask', {host})).id; pollAsk(); }
+  catch (e) { askFail(e.message); }
+}
+async function pollAsk() {
+  if (!askId) return;
+  let st;
+  try { st = await api('/api/pairask?id=' + askId); } catch (e) { return askFail(e.message); }
+  if (st.status === 'waiting') {
+    $('#askCode').textContent = st.code;
+    $('#askMsg').textContent = t('Waiting for confirmation on “{0}”. Compare the code on both screens.', st.remote_name);
+  } else if (st.status === 'verifying') {
+    $('#askMsg').textContent = t('Allowed. Checking key sign-in…');
+  } else if (st.status === 'done') {
+    askId = null; closeM('mPair'); askReset();
+    toast(t('“{0}” is connected.', st.host.name), 'ok');
+    await loadHosts(); openHost(st.host.id); return;
+  } else if (st.status === 'denied') return askFail(t('The request was declined on that computer.'));
+  else if (st.status === 'timeout') return askFail(t('Nobody answered the request within 90 seconds.'));
+  else if (st.status === 'error') return askFail(st.error);
+  else if (st.status === 'cancelled') return;
+  askTimer = setTimeout(pollAsk, 600);
+}
+function askFail(msg) {
+  askReset();
+  $('#askErr').innerHTML = `<div class="note err">${ico('info')}<div>${esc(msg)}</div></div>`;
+}
+function closePair() {
+  if (askId) { api('/api/pairask/cancel', {id: askId}).catch(() => {}); askReset(); }
+  closeM('mPair');
+}
+
+/* incoming connection requests */
+let inReq = null;
+async function pollIncoming() {
+  try {
+    const r = (await api('/api/incoming')).requests;
+    const cur = r[0] || null;
+    if (cur) {
+      if (!inReq || inReq.id !== cur.id) {
+        $('#inOs').innerHTML = ico(osIco(cur.os));
+        $('#inName').textContent = cur.name;
+        $('#inSub').textContent = `${cur.user ? t('user {0}', cur.user) + ' · ' : ''}${cur.ip}`;
+        $('#inCode').textContent = cur.code;
+        $('#mIncoming').classList.add('on');
+      }
+      $('#inLeft').textContent = t('{0} s left', cur.left);
+    } else if (inReq) {
+      $('#mIncoming').classList.remove('on');
+    }
+    inReq = cur;
+  } catch {}
+  setTimeout(pollIncoming, 1200);
+}
+async function answerIn(allow) {
+  if (!inReq) return;
+  const r = inReq;
+  $('#mIncoming').classList.remove('on'); inReq = null;
+  try {
+    await api('/api/incoming/answer', {id: r.id, allow});
+    toast(allow ? t('Access allowed for “{0}”.', r.name) : t('Request from “{0}” declined.', r.name), allow ? 'ok' : '');
+  } catch (e) { toast(e.message, 'err'); }
+}
+async function doPair() {
+  const btn = $('#pairGo'); if (btn.disabled) return;
+  $('#pairErr').innerHTML = ''; btn.disabled = true; btn.textContent = t('Connecting…');
+  try {
+    const r = await api('/api/pair', {host: $('#pHost').value.trim(), port: $('#pPort').value, user: $('#pUser').value.trim(),
+      password: $('#pPass').value, name: $('#mPair').dataset.name || null});
+    $('#pPass').value = '';
+    closeM('mPair'); toast(t('“{0}” is connected.', r.host.name), 'ok');
+    await loadHosts(); openHost(r.host.id);
+  } catch (e) {
+    $('#pairErr').innerHTML = `<div class="note err">${ico('info')}<div>${esc(e.message)}</div></div>`;
+  }
+  btn.disabled = false; btn.textContent = t('Connect');
+}
+async function removeHost(id) {
+  id = id || (remote && remote.id); if (!id) return;
+  const h = HOSTS.find(x => x.id === id);
+  if (!confirm(t('Remove “{0}” from the list? You will need to connect to it again.', h ? h.name : id))) return;
+  await api('/api/hosts/remove', {id}); if (remote && remote.id === id) closeRemote();
+  await loadHosts();
+}
+async function copyKey() {
+  try { const k = (await api('/api/pubkey')).key; await navigator.clipboard.writeText(k); toast(t('Public key copied to the clipboard'), 'ok'); }
+  catch (e) { toast(e.message, 'err'); }
+}
+
+/* ───────── panes ───────── */
+function openHost(id) {
+  remote = HOSTS.find(h => h.id === id); if (!remote) return;
+  $('#titleR').textContent = `${remote.name} — ${remote.user}@${remote.host}`;
+  $('#osR').innerHTML = ico(osIco(remote.os));
+  ['#pathR', '#upR', '#mkR', '#rfR'].forEach(s => $(s).disabled = false);
+  $('#discBtn').style.display = '';
+  P.R.path = ''; P.R.sel.clear(); renderTree(); load('R', '');
+}
+function closeRemote() {
+  remote = null; Object.assign(P.R, {path: '', parent: null, entries: [], sel: new Set()});
+  $('#titleR').textContent = t('Remote computer'); $('#osR').innerHTML = ico('pc'); $('#pathR').value = '';
+  ['#pathR', '#upR', '#mkR', '#rfR'].forEach(s => $(s).disabled = true); $('#discBtn').style.display = 'none';
+  renderTree(); renderPane('R');
+}
+async function load(side, path, keepSel) {
+  const p = P[side];
+  if (side === 'R' && !remote) return renderPane('R');
+  p.loading = true; renderPane(side);
+  try {
+    const r = side === 'L' ? await api('/api/lls?path=' + encodeURIComponent(path || ''))
+      : await api(`/api/rls?host=${remote.id}&path=` + encodeURIComponent(path || ''));
+    const prev = p.path;
+    Object.assign(p, {path: r.path, parent: r.parent, entries: r.entries, error: null});
+    if (!keepSel || prev !== r.path) { p.sel = new Set(); p.anchor = null; }
+    else p.sel = new Set([...p.sel].filter(x => r.entries.some(e => e.path === x)));
+  } catch (e) {
+    if (!p.path && side === 'R') p.error = e.message; else toast(e.message, 'err');
+  }
+  p.loading = false; renderPane(side);
+}
+function visible(side) { return P[side].entries.filter(e => showHidden || !e.hidden); }
+function renderPane(side) {
+  const p = P[side], el = $('#list' + side);
+  $('#path' + side).value = p.path === '::drives' ? t('This computer (drives)') : p.path;
+  if (side === 'R' && !remote) {
+    el.innerHTML = `<div class="overlay"><div><svg class="i big"><use href="#i-pc"/></svg>${t('Choose a computer on the left to open its files.')}</div></div>`;
+    $('#infoR').textContent = ''; $('#selR').textContent = ''; updateButtons(); return;
+  }
+  if (p.error) {
+    el.innerHTML = `<div class="overlay"><div style="color:var(--c-err)">${esc(p.error)}</div></div>`; updateButtons(); return;
+  }
+  const rows = visible(side);
+  let h = `<table><thead><tr><th>${t('Name')}</th><th class="sz">${t('Size')}</th><th class="dt">${t('Modified')}</th></tr></thead><tbody>`;
+  if (p.parent) h += `<tr class="d" data-up="1"><td class="nm">${ico('up')}..</td><td class="sz"></td><td class="dt"></td></tr>`;
+  rows.forEach((e, i) => {
+    const icon = p.path === '::drives' || (side === 'R' && /^[A-Za-z]:$/.test(e.name)) ? 'drive' : e.dir ? 'folder' : 'file';
+    h += `<tr class="${e.dir ? 'd' : ''} ${p.sel.has(e.path) ? 'sel' : ''} ${e.hidden ? 'hid' : ''}" data-i="${i}" draggable="true">
+      <td class="nm">${ico(icon)}<span>${esc(e.name)}</span></td><td class="sz">${e.dir ? '' : fmtSize(e.size)}</td><td class="dt">${fmtDate(e.mtime)}</td></tr>`;
+  });
+  h += '</tbody></table>';
+  if (p.loading) h += `<div class="overlay" style="background:rgba(34,35,36,.5)"><span class="spin"></span></div>`;
+  else if (!rows.length) h += `<div class="overlay" style="top:28px">${t('This folder is empty')}</div>`;
+  el.innerHTML = h;
+  const files = rows.filter(e => !e.dir), dirs = rows.length - files.length;
+  $('#info' + side).textContent = t('Folders: {0} · Files: {1}', dirs, files.length);
+  const sel = rows.filter(e => p.sel.has(e.path));
+  $('#sel' + side).textContent = sel.length ? `${t('Selected: {0}', sel.length)} · ${fmtSize(sel.reduce((a, e) => a + (e.dir ? 0 : e.size), 0))}` : '';
+  updateButtons();
+}
+function updateButtons() {
+  const canUp = !!remote && P.L.sel.size > 0 && P.R.path && !P.R.error;
+  const canDown = !!remote && P.R.sel.size > 0 && P.L.path && P.L.path !== '::drives';
+  $('#btnSend').disabled = $('#gSend').disabled = !canUp;
+  $('#btnGet').disabled = $('#gGet').disabled = !canDown;
+}
+function up(side) { if (P[side].parent) load(side, P[side].parent); }
+function openEntry(side, e) {
+  if (e.dir) load(side, e.path);
+}
+function setupPane(side) {
+  const el = $('#list' + side), pane = $('#pane-' + side);
+  el.addEventListener('mousedown', () => { active = side; });
+  el.addEventListener('click', ev => {
+    const tr = ev.target.closest('tr[data-i]'), p = P[side];
+    if (!tr) { if (!ev.target.closest('tr')) { p.sel.clear(); renderPane(side); } return; }
+    const rows = visible(side), i = +tr.dataset.i, e = rows[i];
+    if (ev.shiftKey && p.anchor != null) {
+      const a = Math.min(p.anchor, i), b = Math.max(p.anchor, i);
+      if (!ev.ctrlKey) p.sel.clear();
+      for (let k = a; k <= b; k++) p.sel.add(rows[k].path);
+    } else if (ev.ctrlKey || ev.metaKey) {
+      p.sel.has(e.path) ? p.sel.delete(e.path) : p.sel.add(e.path); p.anchor = i;
+    } else { p.sel = new Set([e.path]); p.anchor = i; }
+    renderPane(side);
+  });
+  el.addEventListener('dblclick', ev => {
+    const tr = ev.target.closest('tr'); if (!tr) return;
+    if (tr.dataset.up) return up(side);
+    const e = visible(side)[+tr.dataset.i]; if (e) openEntry(side, e);
+  });
+  el.addEventListener('keydown', ev => {
+    const p = P[side], rows = visible(side);
+    if (ev.key === 'Backspace') { ev.preventDefault(); up(side); }
+    else if (ev.key === 'Enter') { const e = rows.find(r => p.sel.has(r.path)); if (e) openEntry(side, e); }
+    else if (ev.key === 'a' && (ev.ctrlKey || ev.metaKey)) { ev.preventDefault(); p.sel = new Set(rows.map(r => r.path)); renderPane(side); }
+    else if (ev.key === 'ArrowDown' || ev.key === 'ArrowUp') {
+      ev.preventDefault(); let i = p.anchor == null ? -1 : p.anchor;
+      i = Math.max(0, Math.min(rows.length - 1, i + (ev.key === 'ArrowDown' ? 1 : -1)));
+      if (rows[i]) { p.sel = new Set([rows[i].path]); p.anchor = i; renderPane(side);
+        el.querySelector(`tr[data-i="${i}"]`)?.scrollIntoView({block: 'nearest'}); }
+    }
+  });
+  el.addEventListener('dragstart', ev => {
+    const tr = ev.target.closest('tr[data-i]'); if (!tr) return;
+    const e = visible(side)[+tr.dataset.i];
+    if (!P[side].sel.has(e.path)) { P[side].sel = new Set([e.path]); renderPane(side); }
+    ev.dataTransfer.setData('application/x-netbridge', side); ev.dataTransfer.effectAllowed = 'copy';
+  });
+  pane.addEventListener('dragover', ev => {
+    if (![...ev.dataTransfer.types].includes('application/x-netbridge')) return;
+    ev.preventDefault(); pane.classList.add('drop');
+  });
+  pane.addEventListener('dragleave', ev => { if (!pane.contains(ev.relatedTarget)) pane.classList.remove('drop'); });
+  pane.addEventListener('drop', ev => {
+    pane.classList.remove('drop'); const from = ev.dataTransfer.getData('application/x-netbridge');
+    if (!from || from === side) return; ev.preventDefault();
+    transfer(from === 'L' ? 'upload' : 'download');
+  });
+  $('#path' + side).addEventListener('keydown', ev => { if (ev.key === 'Enter') { load(side, ev.target.value.trim()); el.focus(); } });
+}
+function toggleHidden() { showHidden = !showHidden; $('#hidLbl').textContent = showHidden ? t('Hide hidden') : t('Show hidden'); renderPane('L'); renderPane('R'); }
+
+let prCb = null;
+function prompt2(title, label, cb) { $('#prTitle').textContent = title; $('#prLabel').textContent = label; $('#prInput').value = ''; prCb = cb; $('#mPrompt').classList.add('on'); setTimeout(() => $('#prInput').focus(), 30); }
+function prOk() { const v = $('#prInput').value.trim(); closeM('mPrompt'); if (v && prCb) prCb(v); }
+function mkdir(side) {
+  if (side === 'R' && !remote) return;
+  if (!P[side].path || P[side].path === '::drives') return toast(t('Open a folder first'), 'err');
+  prompt2(t('New folder'), t('Folder name in {0}', P[side].path), async name => {
+    try { await api('/api/mkdir', {side: side === 'L' ? 'local' : 'remote', host: remote && remote.id, path: P[side].path, name}); load(side, P[side].path); }
+    catch (e) { toast(e.message, 'err'); }
+  });
+}
+function closeM(id) { $('#' + id).classList.remove('on'); }
+function openHelp() { $('#mHelp').classList.add('on'); }
+
+/* ───────── transfers ───────── */
+async function transfer(dir) {
+  if (!remote) return;
+  const from = dir === 'upload' ? 'L' : 'R', to = dir === 'upload' ? 'R' : 'L';
+  const items = [...P[from].sel];
+  if (!items.length) return toast(t('Select files or folders'), 'err');
+  if (!P[to].path || P[to].path === '::drives') return toast(t('Open a destination folder first'), 'err');
+  try {
+    await api('/api/transfer', {host: remote.id, direction: dir, items, dest: P[to].path});
+    $('#palette').classList.remove('min'); pollJobs();
+  } catch (e) { toast(e.message, 'err'); }
+}
+let JOBS = [], jobTimer = null, firstPoll = true;
+const seenDone = new Set(), jobEls = new Map();
+const BUSY = ['preparing', 'running'];
+async function pollJobs() {
+  clearTimeout(jobTimer);
+  try {
+    JOBS = (await api('/api/jobs')).jobs;
+    if (firstPoll) JOBS.filter(j => !BUSY.includes(j.status)).forEach(j => seenDone.add(j.id));  // finished before this page was loaded
+    firstPoll = false;
+  } catch {}
+  renderJobs();
+  for (const j of JOBS) {
+    if (BUSY.includes(j.status) || seenDone.has(j.id)) continue;
+    seenDone.add(j.id);
+    if (j.status === 'done') toast(t(j.direction === 'upload' ? 'Sent: {0}' : 'Downloaded: {0}', jobTitle(j)) + ` (${fmtSize(j.total)})`, 'ok');
+    else if (j.files_failed) { toast(t('Files not transferred: {0}', j.files_failed), 'err'); if (!document.querySelector('.modal.on')) openReport(j.id); }
+    else if (j.status === 'error') toast(t('Transfer failed: {0}', j.error), 'err');
+    const side = j.direction === 'upload' ? 'R' : 'L';
+    if (j.files_done && (side === 'L' || (remote && remote.id === j.host_id))) load(side, P[side].path, true);
+  }
+  jobTimer = setTimeout(pollJobs, JOBS.some(j => BUSY.includes(j.status)) ? 500 : 4000);
+}
+const jobTitle = j => j.more ? t('{0} and {1} more', j.title, j.more) : j.title;
+/* Rows are kept and updated in place: rebuilding them would swallow clicks and freeze the progress bar animation */
+function jobRow(j) {
+  const el = document.createElement('div');
+  el.innerHTML = `<span class="dir">${ico(j.direction === 'upload' ? 'upload' : 'download')}</span>
+    <div><div class="ln" data-f="title"></div><div class="ln s" data-f="where"></div></div>
+    <div><div class="cols"><span class="ln" data-f="count"></span><span class="n" data-f="pct"></span></div>
+      <div class="bar"><i data-f="ok"></i><i class="bad" data-f="bad"></i></div>
+      <div class="cols s"><span class="ln cur" data-f="cur"></span><span class="n" data-f="curPct"></span></div></div>
+    <div class="st"><div class="ln a" data-f="st1"></div><div class="ln s" data-f="st2"></div></div>
+    <div class="act"><button class="btn" data-f="rep"></button><button class="ibtn" data-f="stop">${ico('x')}</button></div>`;
+  const f = {}; el.querySelectorAll('[data-f]').forEach(x => f[x.dataset.f] = x);
+  f.rep.textContent = t('Report'); f.rep.onclick = () => openReport(j.id);
+  f.stop.title = t('Cancel'); f.stop.onclick = () => cancelJob(j.id);
+  return {el, f};
+}
+function updateJob({el, f}, j) {
+  const set = (k, v) => { if (f[k].textContent !== v) f[k].textContent = v; };
+  const all = j.total || 1, busy = BUSY.includes(j.status), run = j.status === 'running';
+  const okPct = j.total ? j.done / all * 100 : j.status === 'done' ? 100 : 0, badPct = j.skipped / all * 100;
+  el.className = 'job ' + j.status;
+  set('title', jobTitle(j)); f.title.title = jobTitle(j);
+  set('where', `${j.direction === 'upload' ? '→' : '←'} ${j.host} · ${j.dest}`); f.where.title = j.dest;
+  set('count', j.status === 'preparing' ? t('Reading the file list…')
+    : t('Files: {0} of {1}', j.files_done, j.files) + ` · ${t('{0} of {1}', fmtSize(j.done), fmtSize(j.total))}`);
+  set('pct', j.status === 'preparing' ? '' : Math.floor(okPct + badPct) + '%');
+  f.ok.style.width = j.status === 'preparing' ? '' : okPct + '%'; f.bad.style.width = badPct + '%';
+  const retry = busy && j.last_error;
+  f.cur.classList.toggle('retry', !!retry);
+  const next = Math.min(j.attempt + (j.cur_done ? 0 : 1), j.attempts);
+  set('cur', retry ? `${j.current ? j.current + ' · ' : ''}${j.last_error} · ${t('attempt {0} of {1}', next, j.attempts)}`
+    : run ? j.current : j.status === 'error' ? j.error : j.files_failed ? t('Files not transferred: {0}', j.files_failed) : '');
+  f.cur.title = f.cur.textContent;
+  set('curPct', run && j.current && j.cur_total ? Math.floor(j.cur_done / j.cur_total * 100) + '%' : '');
+  const left = j.total - j.done - j.skipped, speed = t('{0}/s', fmtSize(j.speed));
+  set('st1', {preparing: t('Preparing…'), running: j.speed ? speed : retry ? t('Retrying…') : '…', done: t('Done'), partial: t('Done with errors'),
+    error: t('Error'), cancelled: t('Cancelled')}[j.status]);
+  set('st2', run ? (j.speed > 0 ? t('{0} left', fmtDur(left / j.speed)) : '') : j.status === 'done' || j.status === 'partial' ? `${fmtDur(j.seconds)} · ${speed}` : '');
+  f.stop.style.display = busy ? '' : 'none';
+  f.rep.style.display = j.status === 'preparing' ? 'none' : '';
+}
+function renderJobs() {
+  const act = JOBS.filter(j => BUSY.includes(j.status)).length, box = $('#jobs');
+  $('#jobCount').textContent = act ? t('Active: {0}', act) : JOBS.length || '';
+  for (const [id, r] of jobEls) if (!JOBS.some(j => j.id === id)) { r.el.remove(); jobEls.delete(id); }
+  if (!JOBS.length) { box.innerHTML = `<div class="empty">${t('No transfers yet. Select files and click “Send” or “Download”, or drag them to the other pane.')}</div>`; return; }
+  box.querySelector('.empty')?.remove();
+  JOBS.forEach((j, i) => {
+    let r = jobEls.get(j.id);
+    if (!r) jobEls.set(j.id, r = jobRow(j));
+    if (box.children[i] !== r.el) box.insertBefore(r.el, box.children[i] || null);
+    updateJob(r, j);
+  });
+}
+
+/* ───────── transfer report ───────── */
+let repId = null, REP = null;
+async function openReport(id) {
+  try { REP = await api('/api/jobs/report?id=' + id); } catch (e) { return toast(e.message, 'err'); }
+  repId = id;
+  const r = REP;
+  $('#repTitle').textContent = t('Transfer report') + ': ' + jobTitle(r);
+  $('#repStats').innerHTML = [[t('Transferred'), `${r.files_done} / ${r.files}`], [t('Not transferred'), r.files_failed, r.files_failed ? 'bad' : ''],
+    [t('Size'), fmtSize(r.done)], [t('Time'), fmtDur(r.seconds)]].map(([k, v, c]) => `<div class="${c || ''}"><small>${k}</small><b>${esc(v)}</b></div>`).join('');
+  let h = r.error && !r.failed.length ? `<div class="note err">${ico('info')}<div>${esc(r.error)}</div></div>` : '';
+  if (r.failed.length) h += `<h4>${t('Not transferred')}</h4><div class="flist">` + r.failed.map(f => {
+    const cut = Math.max(f.src.lastIndexOf('/'), f.src.lastIndexOf('\\'));
+    return `<div><span><b>${esc(f.src.slice(cut + 1))}</b><small>${esc(f.src.slice(0, cut + 1))}</small></span>
+      <span class="why">${esc(f.error)}${f.attempts > 1 ? `<small>${t('Attempts: {0}', f.attempts)}</small>` : ''}</span></div>`; }).join('') + '</div>';
+  if (r.ok.length) h += `<h4>${t('Transferred')}</h4><div class="flist okl">` + r.ok.map(f => `<div><b>${esc(f.src)}</b><small>${fmtSize(f.size)}</small></div>`).join('') + '</div>';
+  $('#repBody').innerHTML = h;
+  $('#repRetry').style.display = r.can_retry ? '' : 'none';
+  $('#mReport').classList.add('on');
+}
+async function copyReport() {
+  const r = REP, lines = [`NetBridge · ${t('Transfer report')}: ${jobTitle(r)}`, `${r.direction === 'upload' ? '→' : '←'} ${r.host} · ${r.dest}`,
+    `${t('Transferred')}: ${r.files_done} / ${r.files} · ${fmtSize(r.done)} · ${fmtDur(r.seconds)}`];
+  if (r.failed.length) lines.push('', `${t('Not transferred')}: ${r.files_failed}`, ...r.failed.map(f => `- ${f.src}: ${f.error}`));
+  try { await navigator.clipboard.writeText(lines.join('\n')); toast(t('Report copied to the clipboard'), 'ok'); } catch (e) { toast(e.message, 'err'); }
+}
+async function retryJob(id) {
+  try { await api('/api/jobs/retry', {id}); closeM('mReport'); $('#palette').classList.remove('min'); pollJobs(); } catch (e) { toast(e.message, 'err'); }
+}
+async function cancelJob(id) { await api('/api/jobs/cancel', {id}); pollJobs(); }
+async function clearJobs() { await api('/api/jobs/clear', {}); pollJobs(); }
+function togglePalette(ev) { if (ev.target.closest('button')) return; $('#palette').classList.toggle('min'); }
+
+function refreshAll() { loadStatus(true).catch(() => {}); load('L', P.L.path, true); if (remote) load('R', P.R.path, true); scan(); }
+
+/* ───────── init ───────── */
+document.addEventListener('keydown', ev => {
+  if (ev.key === 'F5') { ev.preventDefault(); load(active, P[active].path, true); }
+  if (ev.key === 'Escape') document.querySelectorAll('.modal.on').forEach(m => { if (m.id === 'mPair') closePair(); else if (m.id !== 'mIncoming') m.classList.remove('on'); });
+});
+$('#placesL').addEventListener('change', ev => { if (ev.target.value) load('L', ev.target.value); ev.target.value = ''; });
+$('#lang').innerHTML = `<option value="auto">${t('System language')}</option>` + Object.entries(I18N.langs).map(([k, v]) => `<option value="${k}">${v}</option>`).join('');
+$('#lang').value = I18N.pref;
+$('#lang').addEventListener('change', async ev => { try { await api('/api/lang', {lang: ev.target.value}); location.reload(); } catch (e) { toast(e.message, 'err'); } });
+setupPane('L'); setupPane('R');
+(async () => {
+  renderPane('R'); renderJobs();
+  try {
+    await loadStatus();
+    load('L', S.home);
+    await loadHosts();
+    if (!S.ssh.ready) openSetup();
+    if (S.setup.running) { $('#setupLog').style.display = 'block'; setupTimer = setInterval(pollSetup, 700); }
+  } catch (e) { toast(t('Cannot reach NetBridge: {0}', e.message), 'err'); }
+  scan(); pollJobs(); pollIncoming();
+})();
+</script>
+</body>
+</html>
