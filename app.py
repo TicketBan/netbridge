@@ -206,10 +206,11 @@ def ssh_status():
                       approval=bool(d.get("pr", False)) and not admin_keys_redirected())
         else:
             st["server_installed"] = bool(shutil.which("sshd") or os.path.exists("/usr/sbin/sshd"))
-            for svc in ("ssh", "sshd"):
-                if run(["systemctl", "is-active", svc], 5).stdout.strip() == "active":
+            for unit in ("ssh.service", "sshd.service", "ssh.socket", "sshd.socket"):  # "sshd" may be an alias of "ssh"
+                if run(["systemctl", "is-active", unit], 5).stdout.strip() == "active":
                     st["server_running"] = True
-                    st["autostart"] = run(["systemctl", "is-enabled", svc], 5).stdout.strip() == "enabled"
+                    if run(["systemctl", "is-enabled", unit], 5).stdout.strip() in ("enabled", "alias", "static"):
+                        st["autostart"] = True
             ufw = run(["sh", "-c", "ufw status 2>/dev/null | head -1"], 5).stdout
             st["firewall"] = "inactive" in ufw or not ufw.strip() or "22" in run(["sh", "-c", "ufw status 2>/dev/null"], 5).stdout
     except Exception as e:  # noqa
