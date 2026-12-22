@@ -91,9 +91,11 @@ jobs:
         run: |
           cat > /tmp/check.sh <<'SH'
           netbridge > /tmp/out.log 2>&1 &
+          pid=$!
           sleep 15
           import -window root /tmp/screen.png || true
-          kill %1 2>/dev/null && echo "still running: ok" || { cat /tmp/out.log; exit 1; }
+          kill -0 $pid && echo "still running: ok" || { cat /tmp/out.log; exit 1; }
+          kill $pid
           SH
           xvfb-run -a -s "-screen 0 1400x900x24" sh /tmp/check.sh
           cat /tmp/out.log
